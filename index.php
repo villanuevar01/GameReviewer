@@ -1,7 +1,9 @@
 <?php
 require_once __DIR__ . '/config/database.php';
 
-$stmt = $pdo->query("SELECT Title, Description, Price FROM Games");
+$stmt = $pdo->query(
+    "SELECT GameID, Title, Description, Price FROM Games"
+);
 $games = $stmt->fetchAll(PDO::FETCH_ASSOC);
 ?>
 
@@ -22,7 +24,11 @@ $games = $stmt->fetchAll(PDO::FETCH_ASSOC);
     <div class="game-grid">
     <?php foreach ($games as $game): ?>
     <div class="game-card">
-        <h3><?= htmlspecialchars($game['Title']) ?></h3>
+       <h3>
+            <a href="game_details.php?id=<?= (int)$game['GameID'] ?>">
+               <?= htmlspecialchars($game['Title']) ?>
+            </a>
+        </h3>
         <p><?= htmlspecialchars($game['Description'] ?? '') ?></p>
         <p class="price">Price: $<?= htmlspecialchars($game['Price']) ?></p>
     </div>
