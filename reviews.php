@@ -8,6 +8,8 @@ if (empty($_SESSION['csrf_token'])) {
     $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
 }
 
+// Get the game selected from the homepage
+$selectedGame = filter_input(INPUT_GET, 'game_id', FILTER_VALIDATE_INT);
 // Development-only test reviewer.
 // Replace with authenticated user sessions later.
 $testUserID = 1;
@@ -134,10 +136,11 @@ $reviews = $pdo->query(
         <select name="game_id" id="game_id" required>
             <option value="">Select a game</option>
             <?php foreach ($games as $game): ?>
-                <option value="<?= (int)$game['GameID'] ?>">
-                    <?= htmlspecialchars($game['Title'], ENT_QUOTES, 'UTF-8') ?>
-                </option>
-            <?php endforeach; ?>
+    <option value="<?= (int)$game['GameID'] ?>"
+        <?= $selectedGame == $game['GameID'] ? 'selected' : '' ?>>
+        <?= htmlspecialchars($game['Title'], ENT_QUOTES, 'UTF-8') ?>
+    </option>
+<?php endforeach; ?>
         </select>
 
         <label for="rating">Rating (1–5):</label>

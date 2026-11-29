@@ -18,6 +18,11 @@ $games = $stmt->fetchAll(PDO::FETCH_ASSOC);
 <header>
     <h1>GameReviewer</h1>
     <p>Discover, explore, and review your favorite video games.</p>
+
+<nav>
+    <a href="index.php">Home</a>
+    <a href="reviews.php">Reviews</a>
+</nav>
 </header>
     <h2>Available Games</h2>
 
@@ -31,6 +36,11 @@ $games = $stmt->fetchAll(PDO::FETCH_ASSOC);
         </h3>
         <p><?= htmlspecialchars($game['Description'] ?? '') ?></p>
         <p class="price">Price: $<?= htmlspecialchars($game['Price']) ?></p>
+        <p>
+    <a href="reviews.php?game_id=<?= (int)$game['GameID'] ?>">
+        Write a Review
+    </a>
+</p>
     </div>
     <?php endforeach; ?>
     </div>
