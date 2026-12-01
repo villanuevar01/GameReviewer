@@ -1,31 +1,35 @@
-
 <?php
 session_start();
+
 require_once __DIR__ . '/config/database.php';
 
-// Development-only test user.
-// Replace with authenticated session later.
-$testUserID = 1;
+// Require authentication
+if (!isset($_SESSION['user_id'])) {
+    header('Location: login.php');
+    exit;
+}
 
-// Only accept POST requests.
+$userID = (int)$_SESSION['user_id'];
+
+// Only allow POST requests
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     http_response_code(405);
     exit('Method not allowed.');
 }
 
-// Verify CSRF token.
+// Validate CSRF token
 $token = $_POST['csrf_token'] ?? '';
 
 if (
     !is_string($token) ||
-    !isset($_SESSION['csrf_token']) ||
+    empty($_SESSION['csrf_token']) ||
     !hash_equals($_SESSION['csrf_token'], $token)
 ) {
     http_response_code(403);
     exit('Invalid security token.');
 }
 
-// Validate review ID.
+// Validate review ID
 $reviewID = filter_var(
     $_POST['review_id'] ?? null,
     FILTER_VALIDATE_INT
@@ -36,13 +40,18 @@ if (!$reviewID || $reviewID < 1) {
     exit('Invalid review ID.');
 }
 
-// Delete only a review belonging to the test user.
+// Only delete reviews belonging to the authenticated user
 $stmt = $pdo->prepare(
     "DELETE FROM Reviews
      WHERE ReviewID = ? AND UserID = ?"
 );
 
-$stmt->execute([$reviewID, $testUserID]);
+$stmt->execute([$reviewID, $userID]);
+
+if ($stmt->rowCount() === 0) {
+    http_response_code(404);
+    exit('Review not found.');
+}
 
 header('Location: reviews.php?deleted=1');
 exit;

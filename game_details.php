@@ -1,14 +1,23 @@
-
 <?php
-// Connect to our database
-require_once 'config/database.php';
+session_start();
+
+require_once __DIR__ . '/config/database.php';
+
+if (empty($_SESSION['csrf_token'])) {
+    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+}
+
+// Get authenticated user
+$userID = isset($_SESSION['user_id'])
+    ? (int)$_SESSION['user_id']
+    : null;
 
 // Get the GameID from the website URL
 $gameID = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
 
-// Check if the GameID is valid
 if (!$gameID || $gameID < 1) {
-    exit("Invalid game ID.");
+    http_response_code(400);
+    exit('Invalid game ID.');
 }
 
 // Find the selected game
@@ -24,16 +33,33 @@ $stmt->execute([$gameID]);
 
 $game = $stmt->fetch(PDO::FETCH_ASSOC);
 
-// Check if the game exists
 if (!$game) {
-    exit("Game not found.");
+    http_response_code(404);
+    exit('Game not found.');
+}
+
+// Check whether the user owns the game
+$ownsGame = false;
+
+if ($userID !== null) {
+
+    $stmt = $pdo->prepare(
+        "SELECT PurchaseID
+         FROM Purchases
+         WHERE UserID = ? AND GameID = ?"
+    );
+
+    $stmt->execute([$userID, $gameID]);
+
+    $ownsGame = (bool)$stmt->fetch();
 }
 
 // Get reviews for this game
 $sql = "SELECT Reviews.*, Users.Username
         FROM Reviews
         JOIN Users ON Reviews.UserID = Users.UserID
-        WHERE Reviews.GameID = ?";
+        WHERE Reviews.GameID = ?
+        ORDER BY Reviews.ReviewDate DESC";
 
 $stmt = $pdo->prepare($sql);
 $stmt->execute([$gameID]);
@@ -59,6 +85,32 @@ $reviews = $stmt->fetchAll(PDO::FETCH_ASSOC);
     <nav>
         <a href="index.php">Home</a>
         <a href="reviews.php">Reviews</a>
+
+        <?php if ($userID !== null): ?>
+
+            <a href="my_purchases.php">My Library</a>
+
+            <span>
+                Welcome, <?= htmlspecialchars($_SESSION['username']) ?>
+            </span>
+
+            <form action="logout.php" method="POST">
+
+                <input type="hidden"
+                       name="csrf_token"
+                       value="<?= htmlspecialchars($_SESSION['csrf_token']) ?>">
+
+                <button type="submit">Logout</button>
+
+            </form>
+
+        <?php else: ?>
+
+            <a href="login.php">Login</a>
+            <a href="register.php">Register</a>
+
+        <?php endif; ?>
+
     </nav>
 </header>
 
@@ -78,11 +130,73 @@ $reviews = $stmt->fetchAll(PDO::FETCH_ASSOC);
         <?= htmlspecialchars($game['ReleaseDate'] ?? 'Not available') ?>
     </p>
 
+    <!-- Purchase section -->
+
+    <?php if ($ownsGame && isset($_GET['purchased'])): ?>
+
+        <p>Game purchased successfully!</p>
+
+    <?php endif; ?>
+
+    <?php if ($userID === null): ?>
+
+        <a href="login.php">Login to Purchase</a>
+
+    <?php elseif ($ownsGame): ?>
+
+        <p><strong>Already Owned</strong></p>
+
+    <?php else: ?>
+
+        <form method="POST"
+              action="purchase.php"
+              onsubmit="return confirm('Confirm simulated purchase?');">
+
+            <input type="hidden"
+                   name="csrf_token"
+                   value="<?= htmlspecialchars($_SESSION['csrf_token']) ?>">
+
+            <input type="hidden"
+                   name="game_id"
+                   value="<?= (int)$gameID ?>">
+
+            <button type="submit">
+                Buy Game - $<?= htmlspecialchars($game['Price']) ?>
+            </button>
+
+        </form>
+
+        <p>This is a simulated purchase. No real payment is required.</p>
+
+    <?php endif; ?>
+
     <hr>
 
     <h2>Game Reviews</h2>
 
-    <?php if (count($reviews) == 0): ?>
+    <!-- Review permissions -->
+
+    <?php if ($ownsGame): ?>
+
+        <a href="reviews.php?game_id=<?= (int)$gameID ?>">
+            Write a Review
+        </a>
+
+    <?php elseif ($userID === null): ?>
+
+        <p>Log in and purchase this game to write a review.</p>
+
+    <?php else: ?>
+
+        <p>You must purchase this game before writing a review.</p>
+
+    <?php endif; ?>
+
+    <hr>
+
+    <!-- Public reviews -->
+
+    <?php if (empty($reviews)): ?>
 
         <p>No reviews for this game yet.</p>
 
@@ -94,7 +208,9 @@ $reviews = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
             <p>Rating: <?= (int)$review['Rating'] ?>/5</p>
 
-            <p><?= nl2br(htmlspecialchars($review['ReviewText'] ?? '')) ?></p>
+            <p>
+                <?= nl2br(htmlspecialchars($review['ReviewText'] ?? '')) ?>
+            </p>
 
             <p>Date: <?= htmlspecialchars($review['ReviewDate']) ?></p>
 
@@ -103,8 +219,6 @@ $reviews = $stmt->fetchAll(PDO::FETCH_ASSOC);
         <?php endforeach; ?>
 
     <?php endif; ?>
-
-    <a href="reviews.php">Write a Review</a>
 
 </main>
 

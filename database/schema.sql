@@ -50,7 +50,7 @@ CREATE TABLE Reviews (
         REFERENCES Users(UserID),
     FOREIGN KEY (GameID)
         REFERENCES Games(GameID),
-    CHECK (Rating BETWEEN 1 AND 10)
+    CONSTRAINT valid_rating CHECK (Rating BETWEEN 1 AND 5)
 );
 
 CREATE TABLE Purchases (
@@ -63,5 +63,6 @@ CREATE TABLE Purchases (
         REFERENCES Users(UserID),
     FOREIGN KEY (GameID)
         REFERENCES Games(GameID),
+    CONSTRAINT unique_user_game UNIQUE (UserID, GameID),
     CHECK (TotalPrice >= 0)
 );
