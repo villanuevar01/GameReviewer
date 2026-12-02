@@ -2,6 +2,7 @@
 session_start();
 
 require_once __DIR__ . '/config/database.php';
+require_once __DIR__ . '/components/star_rating.php';
 
 if (empty($_SESSION['csrf_token'])) {
     $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
@@ -73,7 +74,9 @@ $reviews = $stmt->fetchAll(PDO::FETCH_ASSOC);
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Game Details - GameReviewer</title>
+
     <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/star_rating.css">
 </head>
 
 <body>
@@ -150,7 +153,7 @@ $reviews = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
         <form method="POST"
               action="purchase.php"
-              onsubmit="return confirm('Confirm simulated purchase?');">
+              id="purchaseForm">
 
             <input type="hidden"
                    name="csrf_token"
@@ -160,9 +163,47 @@ $reviews = $stmt->fetchAll(PDO::FETCH_ASSOC);
                    name="game_id"
                    value="<?= (int)$gameID ?>">
 
-            <button type="submit">
+            <button type="button"
+                    onclick="document.getElementById('purchaseDialog').showModal()">
+
                 Buy Game - $<?= htmlspecialchars($game['Price']) ?>
+
             </button>
+
+            <!-- Custom purchase confirmation -->
+
+            <dialog id="purchaseDialog"
+                    aria-labelledby="purchaseDialogTitle">
+
+                <h2 id="purchaseDialogTitle">Confirm Purchase</h2>
+
+                <p>
+                    Do you want to purchase
+                    <strong><?= htmlspecialchars($game['Title']) ?></strong>?
+                </p>
+
+                <p>
+                    Total: $<?= htmlspecialchars($game['Price']) ?>
+                </p>
+
+                <p>
+                    This is a simulated purchase.
+                    No real payment is required.
+                </p>
+
+                <button type="submit">
+                    Confirm Purchase
+                </button>
+
+                <button type="button"
+                        autofocus
+                        onclick="document.getElementById('purchaseDialog').close()">
+
+                    Cancel
+
+                </button>
+
+            </dialog>
 
         </form>
 
@@ -206,7 +247,7 @@ $reviews = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
             <h3><?= htmlspecialchars($review['Username']) ?></h3>
 
-            <p>Rating: <?= (int)$review['Rating'] ?>/5</p>
+            <?php renderStarRating((float)$review['Rating']); ?>
 
             <p>
                 <?= nl2br(htmlspecialchars($review['ReviewText'] ?? '')) ?>

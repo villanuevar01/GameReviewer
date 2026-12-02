@@ -9,6 +9,7 @@ CREATE TABLE Users (
     Username VARCHAR(50) NOT NULL UNIQUE,
     Email VARCHAR(100) NOT NULL UNIQUE,
     PasswordHash VARCHAR(255) NULL,
+    Role ENUM('user', 'admin') NOT NULL DEFAULT 'user',
     DateJoined DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -16,7 +17,8 @@ CREATE TABLE Developers (
     DeveloperID INT AUTO_INCREMENT PRIMARY KEY,
     DeveloperName VARCHAR(100) NOT NULL,
     Country VARCHAR(50),
-    DeveloperEmail VARCHAR(100)
+    DeveloperEmail VARCHAR(100),
+    CONSTRAINT unique_developer_name UNIQUE (DeveloperName)
 );
 
 CREATE TABLE Categories (
@@ -43,14 +45,17 @@ CREATE TABLE Reviews (
     ReviewID INT AUTO_INCREMENT PRIMARY KEY,
     UserID INT NOT NULL,
     GameID INT NOT NULL,
-    Rating INT NOT NULL,
+    Rating DECIMAL(2,1) NOT NULL,
     ReviewText TEXT,
     ReviewDate DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (UserID)
         REFERENCES Users(UserID),
     FOREIGN KEY (GameID)
         REFERENCES Games(GameID),
-    CONSTRAINT valid_rating CHECK (Rating BETWEEN 1 AND 5)
+    CONSTRAINT valid_rating CHECK (
+        Rating BETWEEN 0.5 AND 5.0
+        AND MOD(Rating, 0.5) = 0
+    )
 );
 
 CREATE TABLE Purchases (

@@ -2,55 +2,113 @@
 session_start();
 
 require_once __DIR__ . '/config/database.php';
+require_once __DIR__ . '/config/game_filters.php';
 
 if (empty($_SESSION['csrf_token'])) {
     $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
 }
 
-// Display 20 games by default
-$limit = (int)($_GET['limit'] ?? 20);
+// Verify administrator privileges
+$isAdmin = false;
 
-// Allow 20, 40, 60, 80, or 100 games per page
-if (!in_array($limit, [20, 40, 60, 80, 100])) {
-    $limit = 20;
+if (isset($_SESSION['user_id'])) {
+    $roleStmt = $pdo->prepare(
+        "SELECT Role FROM Users WHERE UserID = ?"
+    );
+
+    $roleStmt->execute([$_SESSION['user_id']]);
+    $isAdmin = $roleStmt->fetchColumn() === 'admin';
 }
 
-// Get the current page number
-$page = (int)($_GET['page'] ?? 1);
+// Load filters
+$filters = getGameFilters($_GET);
 
-if ($page < 1) {
-    $page = 1;
-}
+$limit = $filters['limit'];
+$page = $filters['page'];
 
-// Count the total number of games
-$totalGames = $pdo->query(
-    "SELECT COUNT(*) FROM Games"
-)->fetchColumn();
+// Retrieve available categories
+$categories = $pdo->query(
+    "SELECT CategoryID, CategoryName
+     FROM Categories
+     ORDER BY CategoryName ASC"
+)->fetchAll(PDO::FETCH_ASSOC);
 
-// Calculate the number of pages
-$totalPages = max(1, (int)ceil($totalGames / $limit));
+// Shared SQL structure
+$from = "
+    FROM Games g
+    JOIN Developers d ON g.DeveloperID = d.DeveloperID
+    JOIN Categories c ON g.CategoryID = c.CategoryID
+";
 
-// Make sure the page number is valid
-if ($page > $totalPages) {
-    $page = $totalPages;
-}
-
-// Calculate where the page starts
-$offset = ($page - 1) * $limit;
-
-// Retrieve only the games for this page
-$stmt = $pdo->prepare(
-    "SELECT GameID, Title, Description, Price
-     FROM Games
-     ORDER BY GameID
-     LIMIT ? OFFSET ?"
+// Count matching games
+$countStmt = $pdo->prepare(
+    "SELECT COUNT(*) " . $from . $filters['where']
 );
 
-$stmt->bindValue(1, $limit, PDO::PARAM_INT);
-$stmt->bindValue(2, $offset, PDO::PARAM_INT);
+$countStmt->execute($filters['params']);
+
+$totalGames = (int)$countStmt->fetchColumn();
+
+// Calculate pagination
+$totalPages = max(1, (int)ceil($totalGames / $limit));
+
+$page = min($page, $totalPages);
+
+$offset = ($page - 1) * $limit;
+
+// Retrieve filtered games
+$stmt = $pdo->prepare(
+    "SELECT g.GameID, g.Title, g.Description,
+            g.Price, g.ReleaseDate,
+            d.DeveloperName, c.CategoryName "
+    . $from
+    . $filters['where']
+    . " ORDER BY " . $filters['order']
+    . " LIMIT ? OFFSET ?"
+);
+
+$position = 1;
+
+foreach ($filters['params'] as $param) {
+    $stmt->bindValue(
+        $position++,
+        $param,
+        is_int($param) ? PDO::PARAM_INT : PDO::PARAM_STR
+    );
+}
+
+$stmt->bindValue($position++, $limit, PDO::PARAM_INT);
+$stmt->bindValue($position, $offset, PDO::PARAM_INT);
+
 $stmt->execute();
 
 $games = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+// Preserve filters during pagination
+function pageUrl(int $page, array $filters): string
+{
+    return 'index.php?' . http_build_query([
+        'search' => $filters['search'],
+        'game_id' => $filters['game_id'],
+        'category_id' => $filters['category_id'],
+        'developer' => $filters['developer'],
+        'sort' => $filters['sort'],
+        'limit' => $filters['limit'],
+        'page' => $page
+    ]);
+}
+
+$sortOptions = [
+    'title_asc' => 'Title: A-Z',
+    'title_desc' => 'Title: Z-A',
+    'price_asc' => 'Price: Low to High',
+    'price_desc' => 'Price: High to Low',
+    'id_asc' => 'ID: Ascending',
+    'id_desc' => 'ID: Descending',
+    'date_asc' => 'Release Date: Oldest First',
+    'date_desc' => 'Release Date: Newest First',
+    'category_asc' => 'Category: A-Z'
+];
 ?>
 
 <!DOCTYPE html>
@@ -73,6 +131,10 @@ $games = $stmt->fetchAll(PDO::FETCH_ASSOC);
         <?php if (isset($_SESSION['user_id'])): ?>
 
             <a href="my_purchases.php">My Library</a>
+
+            <?php if ($isAdmin): ?>
+                <a href="admin_games.php">Admin Panel</a>
+            <?php endif; ?>
 
             <span>
                 Welcome, <?= htmlspecialchars($_SESSION['username']) ?>
@@ -97,45 +159,116 @@ $games = $stmt->fetchAll(PDO::FETCH_ASSOC);
 <h2>Available Games</h2>
 
 <form method="GET" action="index.php">
-    <label for="limit">Games per page:</label>
 
-    <select name="limit" id="limit">
-        <option value="20" <?= $limit == 20 ? 'selected' : '' ?>>
-            20
-        </option>
+    <label for="search">Search Game:</label>
+    <input type="text" name="search" id="search"
+           placeholder="Game title"
+           value="<?= htmlspecialchars($filters['search']) ?>">
 
-        <option value="40" <?= $limit == 40 ? 'selected' : '' ?>>
-            40
-        </option>
+    <label for="game_id">Game ID:</label>
+    <input type="number" name="game_id" id="game_id"
+           min="1" placeholder="Enter ID"
+           value="<?= htmlspecialchars((string)$filters['game_id']) ?>">
 
-        <option value="60" <?= $limit == 60 ? 'selected' : '' ?>>
-            60
-        </option>
+    <label for="category_id">Category:</label>
+    <select name="category_id" id="category_id">
 
-        <option value="80" <?= $limit == 80 ? 'selected' : '' ?>>
-            80
-        </option>
+        <option value="">All Categories</option>
 
-        <option value="100" <?= $limit == 100 ? 'selected' : '' ?>>
-            100
-        </option>
+        <?php foreach ($categories as $category): ?>
+
+            <option value="<?= (int)$category['CategoryID'] ?>"
+                <?= (string)$filters['category_id'] ===
+                    (string)$category['CategoryID']
+                    ? 'selected' : '' ?>>
+
+                <?= htmlspecialchars($category['CategoryName']) ?>
+
+            </option>
+
+        <?php endforeach; ?>
+
     </select>
 
-    <button type="submit">Apply</button>
+    <label for="developer">Developer:</label>
+    <input type="text" name="developer" id="developer"
+           placeholder="Developer name"
+           value="<?= htmlspecialchars($filters['developer']) ?>">
+
+    <label for="sort">Sort by:</label>
+    <select name="sort" id="sort">
+
+        <?php foreach ($sortOptions as $value => $label): ?>
+
+            <option value="<?= htmlspecialchars($value) ?>"
+                <?= $filters['sort'] === $value
+                    ? 'selected' : '' ?>>
+
+                <?= htmlspecialchars($label) ?>
+
+            </option>
+
+        <?php endforeach; ?>
+
+    </select>
+
+    <label for="limit">Games per page:</label>
+    <select name="limit" id="limit">
+
+        <?php foreach ([20, 40, 60, 80, 100] as $option): ?>
+
+            <option value="<?= $option ?>"
+                <?= $limit === $option ? 'selected' : '' ?>>
+
+                <?= $option ?>
+
+            </option>
+
+        <?php endforeach; ?>
+
+    </select>
+
+    <button type="submit">Apply Filters</button>
+
+    <a href="index.php">Reset Filters</a>
+
 </form>
+
+<p>Games found: <?= $totalGames ?></p>
+
+<?php if (empty($games)): ?>
+
+    <p>No games found matching your filters.</p>
+
+<?php endif; ?>
 
 <div class="game-grid">
 
     <?php foreach ($games as $game): ?>
 
         <div class="game-card">
+
             <h3>
                 <a href="game_details.php?id=<?= (int)$game['GameID'] ?>">
                     <?= htmlspecialchars($game['Title']) ?>
                 </a>
             </h3>
 
-            <p><?= htmlspecialchars($game['Description'] ?? '') ?></p>
+            <p>Game ID: <?= (int)$game['GameID'] ?></p>
+
+            <p>
+                <?= htmlspecialchars($game['Description'] ?? '') ?>
+            </p>
+
+            <p>
+                Developer:
+                <?= htmlspecialchars($game['DeveloperName']) ?>
+            </p>
+
+            <p>
+                Category:
+                <?= htmlspecialchars($game['CategoryName']) ?>
+            </p>
 
             <p class="price">
                 Price: $<?= htmlspecialchars($game['Price']) ?>
@@ -146,17 +279,19 @@ $games = $stmt->fetchAll(PDO::FETCH_ASSOC);
                     Write a Review
                 </a>
             </p>
+
         </div>
 
     <?php endforeach; ?>
 
-    <!-- Page navigation -->
     <div class="pagination">
 
         <?php if ($page > 1): ?>
-            <a href="index.php?page=<?= $page - 1 ?>&amp;limit=<?= $limit ?>">
+
+            <a href="<?= htmlspecialchars(pageUrl($page - 1, $filters)) ?>">
                 Previous
             </a>
+
         <?php endif; ?>
 
         <span>
@@ -164,9 +299,11 @@ $games = $stmt->fetchAll(PDO::FETCH_ASSOC);
         </span>
 
         <?php if ($page < $totalPages): ?>
-            <a href="index.php?page=<?= $page + 1 ?>&amp;limit=<?= $limit ?>">
+
+            <a href="<?= htmlspecialchars(pageUrl($page + 1, $filters)) ?>">
                 Next
             </a>
+
         <?php endif; ?>
 
     </div>

@@ -2,6 +2,7 @@
 session_start();
 
 require_once __DIR__ . '/config/database.php';
+require_once __DIR__ . '/config/game_filters.php';
 
 // Require authentication
 if (!isset($_SESSION['user_id'])) {
@@ -15,28 +16,128 @@ if (empty($_SESSION['csrf_token'])) {
     $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
 }
 
-// Retrieve the user's purchased games
-$stmt = $pdo->prepare(
-    "SELECT
-        Purchases.PurchaseID,
-        Purchases.PurchaseDate,
-        Purchases.TotalPrice,
-        Games.GameID,
-        Games.Title,
-        Games.Description,
-        Developers.DeveloperName,
-        Categories.CategoryName
-     FROM Purchases
-     JOIN Games ON Purchases.GameID = Games.GameID
-     JOIN Developers ON Games.DeveloperID = Developers.DeveloperID
-     JOIN Categories ON Games.CategoryID = Categories.CategoryID
-     WHERE Purchases.UserID = ?
-     ORDER BY Purchases.PurchaseDate DESC"
+// Load filters
+$filters = getGameFilters($_GET);
+
+$limit = $filters['limit'];
+$page = $filters['page'];
+
+// Retrieve available categories
+$categories = $pdo->query(
+    "SELECT CategoryID, CategoryName
+     FROM Categories
+     ORDER BY CategoryName ASC"
+)->fetchAll(PDO::FETCH_ASSOC);
+
+// Count all games owned by the user
+$ownedStmt = $pdo->prepare(
+    "SELECT COUNT(*) FROM Purchases WHERE UserID = ?"
 );
 
-$stmt->execute([$userID]);
+$ownedStmt->execute([$userID]);
+
+$totalOwned = (int)$ownedStmt->fetchColumn();
+
+// Shared SQL structure
+$from = "
+    FROM Purchases p
+    JOIN Games g ON p.GameID = g.GameID
+    JOIN Developers d ON g.DeveloperID = d.DeveloperID
+    JOIN Categories c ON g.CategoryID = c.CategoryID
+";
+
+// Restrict results to the authenticated user
+$conditions = array_merge(
+    ['p.UserID = ?'],
+    $filters['conditions']
+);
+
+$params = array_merge(
+    [$userID],
+    $filters['params']
+);
+
+$where = ' WHERE ' . implode(' AND ', $conditions);
+
+// Count matching purchased games
+$countStmt = $pdo->prepare(
+    "SELECT COUNT(*) " . $from . $where
+);
+
+$countStmt->execute($params);
+
+$totalGames = (int)$countStmt->fetchColumn();
+
+// Calculate pagination
+$totalPages = max(1, (int)ceil($totalGames / $limit));
+
+$page = min($page, $totalPages);
+
+$offset = ($page - 1) * $limit;
+
+// Sort by purchase price instead of current catalog price
+$order = $filters['order'];
+
+if ($filters['sort'] === 'price_asc') {
+    $order = 'p.TotalPrice ASC, g.GameID ASC';
+
+} elseif ($filters['sort'] === 'price_desc') {
+    $order = 'p.TotalPrice DESC, g.GameID ASC';
+}
+
+// Retrieve filtered purchased games
+$stmt = $pdo->prepare(
+    "SELECT p.PurchaseID, p.PurchaseDate, p.TotalPrice,
+            g.GameID, g.Title, g.Description, g.ReleaseDate,
+            d.DeveloperName, c.CategoryName "
+    . $from
+    . $where
+    . " ORDER BY " . $order
+    . " LIMIT ? OFFSET ?"
+);
+
+$position = 1;
+
+foreach ($params as $param) {
+    $stmt->bindValue(
+        $position++,
+        $param,
+        is_int($param) ? PDO::PARAM_INT : PDO::PARAM_STR
+    );
+}
+
+$stmt->bindValue($position++, $limit, PDO::PARAM_INT);
+$stmt->bindValue($position, $offset, PDO::PARAM_INT);
+
+$stmt->execute();
 
 $purchases = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+// Preserve filters during pagination
+function pageUrl(int $page, array $filters): string
+{
+    return 'my_purchases.php?' . http_build_query([
+        'search' => $filters['search'],
+        'game_id' => $filters['game_id'],
+        'category_id' => $filters['category_id'],
+        'developer' => $filters['developer'],
+        'sort' => $filters['sort'],
+        'limit' => $filters['limit'],
+        'page' => $page
+    ]);
+}
+
+$sortOptions = [
+    'title_asc' => 'Title: A-Z',
+    'title_desc' => 'Title: Z-A',
+    'price_asc' => 'Purchase Price: Low to High',
+    'price_desc' => 'Purchase Price: High to Low',
+    'id_asc' => 'ID: Ascending',
+    'id_desc' => 'ID: Descending',
+    'date_asc' => 'Release Date: Oldest First',
+    'date_desc' => 'Release Date: Newest First',
+    'category_asc' => 'Category: A-Z'
+];
 ?>
 
 <!DOCTYPE html>
@@ -83,13 +184,95 @@ $purchases = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
     <h2>My Library</h2>
 
-    <p>Total games owned: <?= count($purchases) ?></p>
+    <p>Total games owned: <?= $totalOwned ?></p>
 
-    <?php if (empty($purchases)): ?>
+    <form method="GET" action="my_purchases.php">
+
+        <label for="search">Search Game:</label>
+        <input type="text" name="search" id="search"
+               placeholder="Game title"
+               value="<?= htmlspecialchars($filters['search']) ?>">
+
+        <label for="game_id">Game ID:</label>
+        <input type="number" name="game_id" id="game_id"
+               min="1" placeholder="Enter ID"
+               value="<?= htmlspecialchars((string)$filters['game_id']) ?>">
+
+        <label for="category_id">Category:</label>
+        <select name="category_id" id="category_id">
+
+            <option value="">All Categories</option>
+
+            <?php foreach ($categories as $category): ?>
+
+                <option value="<?= (int)$category['CategoryID'] ?>"
+                    <?= (string)$filters['category_id'] ===
+                        (string)$category['CategoryID']
+                        ? 'selected' : '' ?>>
+
+                    <?= htmlspecialchars($category['CategoryName']) ?>
+
+                </option>
+
+            <?php endforeach; ?>
+
+        </select>
+
+        <label for="developer">Developer:</label>
+        <input type="text" name="developer" id="developer"
+               placeholder="Developer name"
+               value="<?= htmlspecialchars($filters['developer']) ?>">
+
+        <label for="sort">Sort by:</label>
+        <select name="sort" id="sort">
+
+            <?php foreach ($sortOptions as $value => $label): ?>
+
+                <option value="<?= htmlspecialchars($value) ?>"
+                    <?= $filters['sort'] === $value
+                        ? 'selected' : '' ?>>
+
+                    <?= htmlspecialchars($label) ?>
+
+                </option>
+
+            <?php endforeach; ?>
+
+        </select>
+
+        <label for="limit">Games per page:</label>
+        <select name="limit" id="limit">
+
+            <?php foreach ([20, 40, 60, 80, 100] as $option): ?>
+
+                <option value="<?= $option ?>"
+                    <?= $limit === $option ? 'selected' : '' ?>>
+
+                    <?= $option ?>
+
+                </option>
+
+            <?php endforeach; ?>
+
+        </select>
+
+        <button type="submit">Apply Filters</button>
+
+        <a href="my_purchases.php">Reset Filters</a>
+
+    </form>
+
+    <p>Games found: <?= $totalGames ?></p>
+
+    <?php if ($totalOwned === 0): ?>
 
         <p>You have not purchased any games yet.</p>
 
         <a href="index.php">Browse Games</a>
+
+    <?php elseif (empty($purchases)): ?>
+
+        <p>No games found matching your filters.</p>
 
     <?php else: ?>
 
@@ -104,6 +287,8 @@ $purchases = $stmt->fetchAll(PDO::FETCH_ASSOC);
                             <?= htmlspecialchars($purchase['Title']) ?>
                         </a>
                     </h3>
+
+                    <p>Game ID: <?= (int)$purchase['GameID'] ?></p>
 
                     <p>
                         <?= htmlspecialchars($purchase['Description'] ?? '') ?>
@@ -138,6 +323,30 @@ $purchases = $stmt->fetchAll(PDO::FETCH_ASSOC);
                 </article>
 
             <?php endforeach; ?>
+
+        </div>
+
+        <div class="pagination">
+
+            <?php if ($page > 1): ?>
+
+                <a href="<?= htmlspecialchars(pageUrl($page - 1, $filters)) ?>">
+                    Previous
+                </a>
+
+            <?php endif; ?>
+
+            <span>
+                Page <?= $page ?> of <?= $totalPages ?>
+            </span>
+
+            <?php if ($page < $totalPages): ?>
+
+                <a href="<?= htmlspecialchars(pageUrl($page + 1, $filters)) ?>">
+                    Next
+                </a>
+
+            <?php endif; ?>
 
         </div>
 

@@ -2,6 +2,7 @@
 session_start();
 
 require_once __DIR__ . '/config/database.php';
+require_once __DIR__ . '/components/star_rating.php';
 
 // Require authentication
 if (!isset($_SESSION['user_id'])) {
@@ -51,10 +52,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit('Invalid security token.');
     }
 
-    $rating = filter_var(
-        $_POST['rating'] ?? null,
-        FILTER_VALIDATE_INT
-    );
+    $rating = $_POST['rating'] ?? '';
+
+    $validRatings = [
+        '0.5', '1', '1.0', '1.5', '2', '2.0',
+        '2.5', '3', '3.0', '3.5', '4', '4.0',
+        '4.5', '5', '5.0'
+    ];
 
     $reviewText = $_POST['review_text'] ?? '';
 
@@ -65,9 +69,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $reviewText = trim($reviewText);
 
-    if ($rating === false || $rating === null ||
-        $rating < 1 || $rating > 5) {
-        $errors[] = 'Rating must be between 1 and 5.';
+    // Validate half-star increments
+    $validRating = is_string($rating) &&
+        in_array($rating, $validRatings, true);
+
+    if (!$validRating) {
+        $errors[] = 'Rating must be between 0.5 and 5 in increments of 0.5.';
     }
 
     if (strlen($reviewText) > 2000) {
@@ -93,7 +100,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit;
     }
 
-    $review['Rating'] = $rating !== false ? $rating : '';
+    if ($validRating) {
+        $review['Rating'] = $rating;
+    }
+
     $review['ReviewText'] = $reviewText;
 }
 ?>
@@ -104,7 +114,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Edit Review - GameReviewer</title>
+
     <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/star_rating.css">
+
+    <script src="js/star_rating.js" defer></script>
 </head>
 <body>
 
@@ -149,15 +163,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                value="<?= htmlspecialchars($_SESSION['csrf_token'], ENT_QUOTES, 'UTF-8') ?>">
 
         <div>
-            <label for="rating">Rating (1–5):</label>
+            <p>Rating:</p>
 
-            <input type="number"
-                   id="rating"
-                   name="rating"
-                   min="1"
-                   max="5"
-                   value="<?= htmlspecialchars((string)$review['Rating'], ENT_QUOTES, 'UTF-8') ?>"
-                   required>
+            <?php renderStarRating((float)$review['Rating'], true); ?>
         </div>
 
         <div>

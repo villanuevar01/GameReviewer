@@ -1,32 +1,33 @@
 # GameReviewer
 A video game store website where users can browse, purchase, and review video games.
 
-
 ## Data Model
 
 ```mermaid
 erDiagram
     Users {
         INT UserID PK
-        VARCHAR Username UK
-        VARCHAR Email UK
+        VARCHAR(50) Username UK
+        VARCHAR(100) Email UK
+        VARCHAR(255) PasswordHash
+        ENUM Role "user or admin"
         DATETIME DateJoined
     }
     Developers {
         INT DeveloperID PK
-        VARCHAR DeveloperName
-        VARCHAR Country
-        VARCHAR DeveloperEmail
+        VARCHAR(100) DeveloperName UK
+        VARCHAR(50) Country
+        VARCHAR(100) DeveloperEmail
     }
     Categories {
         INT CategoryID PK
-        VARCHAR CategoryName UK
+        VARCHAR(50) CategoryName UK
     }
     Games {
         INT GameID PK
-        VARCHAR Title
+        VARCHAR(100) Title
         TEXT Description
-        DECIMAL Price
+        DECIMAL(8,2) Price
         DATE ReleaseDate
         INT DeveloperID FK
         INT CategoryID FK
@@ -35,7 +36,7 @@ erDiagram
         INT ReviewID PK
         INT UserID FK
         INT GameID FK
-        INT Rating
+        DECIMAL(2,1) Rating "0.5 to 5.0"
         TEXT ReviewText
         DATETIME ReviewDate
     }
@@ -44,7 +45,7 @@ erDiagram
         INT UserID FK
         INT GameID FK
         DATETIME PurchaseDate
-        DECIMAL TotalPrice
+        DECIMAL(8,2) TotalPrice
     }
 
     Developers ||--o{ Games : develops
@@ -54,6 +55,16 @@ erDiagram
     Users ||--o{ Purchases : makes
     Games ||--o{ Purchases : purchased_in
 ```
+
+### Database Constraints
+
+- Usernames and email addresses must be unique.
+- Developer and category names must be unique.
+- Users have either a user or admin role.
+- Ratings range from 0.5 to 5.0 in increments of 0.5.
+- Game prices and purchase totals cannot be negative.
+- Each user can purchase the same game only once, enforced by a composite UNIQUE constraint on UserID and GameID.
+- Users must own a game before reviewing it, enforced by the application.
   
 ## Project Check-In 1 — November 9, 2026
 
@@ -68,7 +79,7 @@ GameReviewer is a PHP and MariaDB website where users can browse, purchase, and 
 ### Database Schema
 The database contains six tables: Users, Games, Developers, Categories, Reviews, and Purchases.
 
-The Mermaid ERD above and [schema.sql](database/schema.sql) represent the current database structure. No structural changes since Week 9.
+The Mermaid ERD above and [schema.sql](database/schema.sql) represent the current database structure.
 
 ### Screenshots
 - [Database Tables](screenshots/Database.png)
@@ -149,3 +160,76 @@ The review system has been successfully tested through all four CRUD operations:
 - Browser confirmation dialogs display the server IP address.
 - Purchases are simulated without real payment processing.
 - The application currently uses HTTP in a local development environment.
+
+## Project Update — December 2, 2026
+
+### Completed Features
+
+- Role-based access control with user and admin permissions.
+- Admin Panel with full game management (CRUD).
+- Automatic developer registration and duplicate prevention.
+- Game search by title, ID, developer, and category.
+- Sorting and pagination for the game catalog and personal library.
+- Public review search and sorting.
+- Interactive five-star rating system with half-star support.
+- Reusable star rating component using PHP, CSS, and JavaScript.
+- Custom confirmation dialog for simulated purchases.
+- Updated database schema and ER diagram.
+
+### Screenshots
+
+- [Admin Panel and Game Management](screenshots/AdminPanel.png)
+- [Interactive Star Rating System](screenshots/StarRating.png)
+- [Unauthorized Admin Access Prevention](screenshots/AdminAccessDenied.png)
+
+### CRUD Operations
+
+| Entity | Create | Read | Update | Delete |
+|---|---|---|---|---|
+| Reviews | Yes | Yes | Yes | Yes |
+| Games | Yes | Yes | Yes | Yes |
+| Categories | Pending | Yes | Pending | Pending |
+
+### Security and Functional Testing
+
+| Test | Result |
+|---|---|
+| Unauthorized Admin Panel access | Passed |
+| Unauthorized review modification | Passed |
+| Reviews without game ownership | Passed |
+| Manipulated review requests | Passed |
+| Invalid CSRF tokens | Passed |
+| Stored XSS test | Passed |
+| Invalid rating values | Passed |
+| Purchase price manipulation | Passed |
+| Duplicate purchase prevention | Passed |
+| Search and filtering | Passed |
+| Database schema verification | Passed |
+
+### Technologies Used
+
+- PHP
+- MariaDB
+- Apache
+- HTML
+- CSS
+- JavaScript
+- PDO
+- Git and GitHub
+- Debian Linux
+
+### Remaining Tasks
+
+- Complete Category Management CRUD.
+- Improve website styling and form layouts.
+- Add password visibility toggles.
+- Improve the review interface.
+- Replace remaining default browser confirmation dialogs.
+- Add game covers, accurate descriptions, and release dates.
+- Prepare the final project presentation.
+
+### Current Limitations
+
+- Some game descriptions and release dates are incomplete.
+- Purchases are simulated without real payment processing.
+- The application uses HTTP in a local development environment.

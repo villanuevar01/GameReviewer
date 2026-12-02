@@ -29,7 +29,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $email = trim($email);
 
     $stmt = $pdo->prepare(
-        "SELECT UserID, Username, PasswordHash
+        "SELECT UserID, Username, PasswordHash, Role
          FROM Users WHERE Email = ?"
     );
 
@@ -43,6 +43,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         $_SESSION['user_id'] = (int)$user['UserID'];
         $_SESSION['username'] = $user['Username'];
+        $_SESSION['role'] = $user['Role'];
         $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
 
         header('Location: index.php');
