@@ -320,6 +320,15 @@ $sortOptions = [
                         Write a Review
                     </a>
 
+<form action="delete_purchase.php" method="POST"
+      onsubmit="return confirm('Remove this game from your library?');">
+    <input type="hidden" name="purchase_id"
+           value="<?= (int)$purchase['PurchaseID'] ?>">
+    <input type="hidden" name="csrf_token"
+           value="<?= htmlspecialchars($_SESSION['csrf_token'], ENT_QUOTES, 'UTF-8') ?>">
+    <button type="submit">Delete from Library</button>
+</form>
+
                 </article>
 
             <?php endforeach; ?>
