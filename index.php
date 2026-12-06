@@ -121,7 +121,7 @@ $sortOptions = [
 <body>
 
 <header>
-    <h1>GameReviewer</h1>
+    <h1><span class="brand-game">GAME</span><span class="brand-reviewer">REVIEWER</span></h1>
     <p>Discover, explore, and review your favorite video games.</p>
 
     <nav>
@@ -271,12 +271,12 @@ $sortOptions = [
             </p>
 
             <p class="price">
-                Price: $<?= htmlspecialchars($game['Price']) ?>
+                $<?= htmlspecialchars($game['Price']) ?>
             </p>
 
             <p>
                 <a href="reviews.php?game_id=<?= (int)$game['GameID'] ?>">
-                    Write a Review
+                    Already played it?
                 </a>
             </p>
 

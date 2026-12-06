@@ -65,7 +65,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <body>
 
 <header>
-    <h1>GameReviewer</h1>
+    <h1><span class="brand-game">GAME</span><span class="brand-reviewer">REVIEWER</span></h1>
     <nav>
         <a href="index.php">Home</a>
         <a href="register.php">Register</a>

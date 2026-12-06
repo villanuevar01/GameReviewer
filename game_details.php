@@ -82,7 +82,7 @@ $reviews = $stmt->fetchAll(PDO::FETCH_ASSOC);
 <body>
 
 <header>
-    <h1>GameReviewer</h1>
+    <h1><span class="brand-game">GAME</span><span class="brand-reviewer">REVIEWER</span></h1>
     <p>Learn more about your favorite games!</p>
 
     <nav>
@@ -123,7 +123,7 @@ $reviews = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
     <p><?= htmlspecialchars($game['Description'] ?? '') ?></p>
 
-    <p>Price: $<?= htmlspecialchars($game['Price']) ?></p>
+    <p>$<?= htmlspecialchars($game['Price']) ?></p>
 
     <p>Developer: <?= htmlspecialchars($game['DeveloperName']) ?></p>
 
@@ -220,7 +220,7 @@ $reviews = $stmt->fetchAll(PDO::FETCH_ASSOC);
     <?php if ($ownsGame): ?>
 
         <a href="reviews.php?game_id=<?= (int)$gameID ?>">
-            Write a Review
+            Already played it?
         </a>
 
     <?php elseif ($userID === null): ?>

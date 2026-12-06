@@ -192,7 +192,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <body>
 
 <header>
-    <h1>GameReviewer - Administration</h1>
+    <h1><span class="brand-game">GAME</span><span class="brand-reviewer">REVIEWER</span> - Administration</h1>
     <nav>
         <a href="index.php">Home</a>
         <a href="admin_games.php">Game Management</a>

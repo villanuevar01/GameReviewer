@@ -75,7 +75,7 @@ $page = min($page, $totalPages);
 
 $offset = ($page - 1) * $limit;
 
-// Sort by purchase price instead of current catalog price
+// Sort by purchase price
 $order = $filters['order'];
 
 if ($filters['sort'] === 'price_asc') {
@@ -153,7 +153,8 @@ $sortOptions = [
 
 <header>
 
-    <h1>GameReviewer</h1>
+    <h1><span class="brand-game">GAME</span><span class="brand-reviewer">REVIEWER</span></h1>
+
     <p>Your personal game library.</p>
 
     <nav>
@@ -183,6 +184,14 @@ $sortOptions = [
 <main>
 
     <h2>My Library</h2>
+
+    <?php if (($_GET['deleted'] ?? '') === '1'): ?>
+
+        <div class="library-success" role="status">
+            Game successfully removed from your library.
+        </div>
+
+    <?php endif; ?>
 
     <p>Total games owned: <?= $totalOwned ?></p>
 
@@ -268,7 +277,7 @@ $sortOptions = [
 
         <p>You have not purchased any games yet.</p>
 
-        <a href="index.php">Browse Games</a>
+        <a class="btn" href="index.php">Browse Games</a>
 
     <?php elseif (empty($purchases)): ?>
 
@@ -305,29 +314,87 @@ $sortOptions = [
                     </p>
 
                     <p>
-                        Purchase Price:
-                        $<?= htmlspecialchars($purchase['TotalPrice']) ?>
-                    </p>
-
-                    <p>
                         Purchase Date:
                         <?= htmlspecialchars($purchase['PurchaseDate']) ?>
                     </p>
 
-                    <p><strong>Owned</strong></p>
+                    <span class="owned-badge">Owned</span>
 
-                    <a href="reviews.php?game_id=<?= (int)$purchase['GameID'] ?>">
-                        Write a Review
-                    </a>
+                    <p class="price" title="Purchase price">
+                        $<?= htmlspecialchars($purchase['TotalPrice']) ?>
+                    </p>
 
-<form action="delete_purchase.php" method="POST"
-      onsubmit="return confirm('Remove this game from your library?');">
-    <input type="hidden" name="purchase_id"
-           value="<?= (int)$purchase['PurchaseID'] ?>">
-    <input type="hidden" name="csrf_token"
-           value="<?= htmlspecialchars($_SESSION['csrf_token'], ENT_QUOTES, 'UTF-8') ?>">
-    <button type="submit">Delete from Library</button>
-</form>
+                    <div class="library-actions"
+                         style="margin-top: 0;">
+
+                        <a class="btn"
+                           href="reviews.php?game_id=<?= (int)$purchase['GameID'] ?>">
+                            Already played it?
+                        </a>
+
+                        <button type="button"
+                                class="delete-btn"
+                                onclick="document.getElementById('deleteDialog-<?= (int)$purchase['PurchaseID'] ?>').showModal()">
+
+                            Delete from Library
+
+                        </button>
+
+                    </div>
+
+                    <dialog
+                        id="deleteDialog-<?= (int)$purchase['PurchaseID'] ?>"
+                        aria-labelledby="deleteTitle-<?= (int)$purchase['PurchaseID'] ?>">
+
+                        <h3 id="deleteTitle-<?= (int)$purchase['PurchaseID'] ?>">
+                            Remove Game?
+                        </h3>
+
+                        <p>
+                            Are you sure you want to remove
+                            <strong>
+                                <?= htmlspecialchars($purchase['Title']) ?>
+                            </strong>
+                            from your library?
+                        </p>
+
+                        <p>
+                            You can purchase this game again at any time.
+                        </p>
+
+                        <form action="delete_purchase.php" method="POST">
+
+                            <input type="hidden"
+                                   name="purchase_id"
+                                   value="<?= (int)$purchase['PurchaseID'] ?>">
+
+                            <input type="hidden"
+                                   name="csrf_token"
+                                   value="<?= htmlspecialchars($_SESSION['csrf_token'], ENT_QUOTES, 'UTF-8') ?>">
+
+                            <div class="dialog-actions">
+
+                                <button type="button"
+                                        class="cancel-btn"
+                                        autofocus
+                                        onclick="this.closest('dialog').close()">
+
+                                    Cancel
+
+                                </button>
+
+                                <button type="submit"
+                                        class="delete-btn">
+
+                                    Remove Game
+
+                                </button>
+
+                            </div>
+
+                        </form>
+
+                    </dialog>
 
                 </article>
 

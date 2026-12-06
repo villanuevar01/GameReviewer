@@ -206,7 +206,7 @@ $sortLabels = [
 <body>
 
 <header>
-    <h1>GameReviewer</h1>
+    <h1><span class="brand-game">GAME</span><span class="brand-reviewer">REVIEWER</span></h1>
     <p>Share your thoughts about your favorite games.</p>
 
     <nav>
@@ -243,7 +243,7 @@ $sortLabels = [
 
 <main>
 
-    <h2>Write a Review</h2>
+    <h2>Tell us what you thought!</h2>
 
     <?php if ($success): ?>
         <p>Review submitted successfully!</p>
