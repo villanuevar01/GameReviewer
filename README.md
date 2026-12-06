@@ -266,40 +266,6 @@ Input validation, prepared SQL statements, and security checks.
 
 Updated website styling and navigation.
 
-Final CRUD Testing
-
-Both required CRUD workflows were tested successfully.
-
-Operation
-
-Reviews CRUD
-
-Games CRUD
-
-Create
-
-Passed
-
-Passed
-
-Read
-
-Passed
-
-Passed
-
-Update
-
-Passed
-
-Passed
-
-Delete
-
-Passed
-
-Passed
-
 Reviews CRUD: Users can create reviews for games they own, view submitted reviews, update their reviews, and delete their reviews.
 
 Games CRUD: Administrators can add new games, view existing games, edit game information, and delete games.
