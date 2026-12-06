@@ -296,10 +296,6 @@ Open the GameReviewer website through the local Apache server.
 
 Register an account and log in to test the website.
 
-For local testing, the website was accessed at:
-
-http://localhost:8081/GameReviewer/
-
 The port may be different depending on the Apache configuration or port forwarding setup.
 
 Administrator features require an account with the admin role.
