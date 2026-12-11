@@ -8,8 +8,8 @@ if (empty($_SESSION['csrf_token'])) {
     $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
 }
 
-// Load filters
-$filters = getGameFilters($_GET);
+// Load filters with administrative access
+$filters = getGameFilters($_GET, true);
 
 $limit = $filters['limit'];
 $page = $filters['page'];
@@ -47,7 +47,7 @@ $offset = ($page - 1) * $limit;
 // Retrieve filtered games
 $stmt = $pdo->prepare(
     "SELECT g.GameID, g.Title, g.Price, g.ReleaseDate,
-            d.DeveloperName, c.CategoryName "
+            g.DeletedAt, d.DeveloperName, c.CategoryName "
     . $from
     . $filters['where']
     . " ORDER BY " . $filters['order']
@@ -79,6 +79,7 @@ function pageUrl(int $page, array $filters): string
         'game_id' => $filters['game_id'],
         'category_id' => $filters['category_id'],
         'developer' => $filters['developer'],
+        'status' => $filters['status'],
         'sort' => $filters['sort'],
         'limit' => $filters['limit'],
         'page' => $page
@@ -96,43 +97,96 @@ $sortOptions = [
     'date_desc' => 'Release Date: Newest First',
     'category_asc' => 'Category: A-Z'
 ];
+
+$statusOptions = [
+    'all' => 'All Games',
+    'active' => 'Active Games',
+    'archived' => 'Archived Games'
+];
 ?>
 
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
     <title>Game Management - GameReviewer</title>
-    <link rel="stylesheet" href="css/style.css">
+
+    <link rel="stylesheet" href="css/style.css?v=136">
+
+    <script src="js/dialogs.js" defer></script>
+    <link rel="icon" type="image/svg+xml" href="images/dinosaur.svg">
+    <script src="js/lasers.js" defer></script>
+<link rel="stylesheet" href="css/catalog-filters.css?v=136">
 </head>
 <body>
 
 <header>
-    <h1><span class="brand-game">GAME</span><span class="brand-reviewer">REVIEWER</span> - Administration</h1>
+    <a href="index.php" class="mascot-link" aria-label="GameReviewer home"><img src="images/dinosaur.svg" class="brand-dinosaur" alt=""></a>
+    <h1><a href="index.php" class="brand-link"><span class="brand-game">GAME</span><span class="brand-reviewer">REVIEWER</span></a></h1>
 
+    <p class="brand-slogan">Slogan coming soon...</p>
     <nav>
-        <a href="index.php">Home</a>
-        <a href="add_game.php">Add Game</a>
-    </nav>
+    <a href="index.php">Explore</a>
+    <a href="reviews.php">Reviews</a>
+    <a href="my_purchases.php">My Library</a>
+    <a href="profile.php?id=<?= (int)$_SESSION['user_id'] ?>">My Profile</a>
+    <a href="admin_games.php" class="nav-active">Admin Panel</a>
+    <span>Welcome, <?= htmlspecialchars($_SESSION['username']) ?></span>
+    <form action="logout.php" method="POST">
+        <input type="hidden" name="csrf_token"
+               value="<?= htmlspecialchars($_SESSION['csrf_token']) ?>">
+        <button type="submit">Logout</button>
+    </form>
+</nav>
 </header>
 
-<main>
+<main class="catalog-main admin-main">
 
-    <h2>Game Management</h2>
+    <div class="admin-toolbar"><h2>Game Management</h2><a class="admin-add-button" href="add_game.php">+ Add Game</a></div>
 
-    <form method="GET" action="admin_games.php">
+    <form method="GET" action="admin_games.php"
+                  class="catalog-filter-panel admin-catalog-filters">
 
-        <label for="search">Search Game:</label>
-        <input type="text" name="search" id="search"
-               placeholder="Game title"
-               value="<?= htmlspecialchars($filters['search']) ?>">
+        <div class="catalog-search-row">
 
-        <label for="game_id">Game ID:</label>
+            <div class="filter-search">
+                <label for="search">Search Game</label>
+
+                <input type="text" name="search" id="search"
+                       placeholder="Search games..."
+                       value="<?= htmlspecialchars($filters['search']) ?>">
+
+                <button type="submit" class="catalog-search-btn"
+                        aria-label="Search">
+                    <svg width="22" height="22" viewBox="0 0 24 24"
+                         fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="10.5" cy="10.5" r="6.5"/>
+                        <path d="M16 16l5 5"/>
+                    </svg>
+                </button>
+            </div>
+
+            <details class="catalog-filter-menu">
+                <summary>
+                    <svg width="18" height="18" viewBox="0 0 24 24"
+                         fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M4 6h16M4 12h16M4 18h16"/>
+                        <circle cx="8" cy="6" r="2" fill="#171717"/>
+                        <circle cx="16" cy="12" r="2" fill="#171717"/>
+                        <circle cx="10" cy="18" r="2" fill="#171717"/>
+                    </svg>
+                    Filters
+                </summary>
+
+                <div class="catalog-filter-popover">
+<div class="filter-field"><label for="game_id">Game ID:</label>
         <input type="number" name="game_id" id="game_id"
                min="1" placeholder="Enter ID"
-               value="<?= htmlspecialchars((string)$filters['game_id']) ?>">
+               value="<?= htmlspecialchars((string)$filters['game_id']) ?></div>">
 
-        <label for="category_id">Category:</label>
+        <div class="filter-field"><label for="category_id">Category:</label>
         <select name="category_id" id="category_id">
 
             <option value="">All Categories</option>
@@ -150,14 +204,31 @@ $sortOptions = [
 
             <?php endforeach; ?>
 
-        </select>
+        </select></div>
 
-        <label for="developer">Developer:</label>
+        <div class="filter-field"><label for="developer">Developer:</label>
         <input type="text" name="developer" id="developer"
                placeholder="Developer name"
-               value="<?= htmlspecialchars($filters['developer']) ?>">
+               value="<?= htmlspecialchars($filters['developer']) ?></div>">
 
-        <label for="sort">Sort by:</label>
+        <div class="filter-field"><label for="status">Status:</label>
+        <select name="status" id="status">
+
+            <?php foreach ($statusOptions as $value => $label): ?>
+
+                <option value="<?= htmlspecialchars($value) ?>"
+                    <?= $filters['status'] === $value
+                        ? 'selected' : '' ?>>
+
+                    <?= htmlspecialchars($label) ?>
+
+                </option>
+
+            <?php endforeach; ?>
+
+        </select></div>
+
+        <div class="filter-field"><label for="sort">Sort by:</label>
         <select name="sort" id="sort">
 
             <?php foreach ($sortOptions as $value => $label): ?>
@@ -172,9 +243,9 @@ $sortOptions = [
 
             <?php endforeach; ?>
 
-        </select>
+        </select></div>
 
-        <label for="limit">Games per page:</label>
+        <div class="filter-field"><label for="limit">Games per page:</label>
         <select name="limit" id="limit">
 
             <?php foreach ([20, 40, 60, 80, 100] as $option): ?>
@@ -188,12 +259,17 @@ $sortOptions = [
 
             <?php endforeach; ?>
 
-        </select>
+        </select></div>
 
-        <button type="submit">Apply Filters</button>
 
-        <a href="admin_games.php">Reset Filters</a>
+                    <div class="catalog-menu-actions">
+                        <a href="admin_games.php">Reset</a>
+                        <button type="submit">Apply filters</button>
+                    </div>
+                </div>
+            </details>
 
+        </div>
     </form>
 
     <p>Games found: <?= $totalGames ?></p>
@@ -204,7 +280,7 @@ $sortOptions = [
 
     <?php endif; ?>
 
-    <table>
+    <div class="admin-table-panel"><table>
 
         <thead>
             <tr>
@@ -214,6 +290,7 @@ $sortOptions = [
                 <th>Category</th>
                 <th>Price</th>
                 <th>Release Date</th>
+                <th>Status</th>
                 <th>Actions</th>
             </tr>
         </thead>
@@ -221,6 +298,8 @@ $sortOptions = [
         <tbody>
 
             <?php foreach ($games as $game): ?>
+
+                <?php $isArchived = $game['DeletedAt'] !== null; ?>
 
                 <tr>
 
@@ -238,21 +317,121 @@ $sortOptions = [
 
                     <td>
 
+                        <span class="<?= $isArchived
+                            ? 'status-archived' : 'status-active' ?>">
+
+                            <?= $isArchived ? 'Archived' : 'Active' ?>
+
+                        </span>
+
+                    </td>
+
+                    <td>
+
                         <a href="edit_game.php?id=<?= (int)$game['GameID'] ?>">
                             Edit
                         </a>
 
-                        <form action="delete_game.php" method="POST">
+                        <?php if ($isArchived): ?>
 
-                            <input type="hidden" name="game_id"
-                                   value="<?= (int)$game['GameID'] ?>">
+                            <form action="restore_game.php" method="POST">
 
-                            <input type="hidden" name="csrf_token"
-                                   value="<?= htmlspecialchars($_SESSION['csrf_token']) ?>">
+                                <input type="hidden" name="game_id"
+                                       value="<?= (int)$game['GameID'] ?>">
 
-                            <button type="submit">Delete</button>
+                                <input type="hidden" name="csrf_token"
+                                       value="<?= htmlspecialchars($_SESSION['csrf_token']) ?>">
 
-                        </form>
+                                <button type="button"
+                                        data-dialog-open="restoreDialog-<?= (int)$game['GameID'] ?>">
+
+                                    Restore
+
+                                </button>
+
+                                <dialog id="restoreDialog-<?= (int)$game['GameID'] ?>">
+
+                                    <h2>Restore Game</h2>
+
+                                    <p>
+                                        Restore
+                                        <strong><?= htmlspecialchars($game['Title']) ?></strong>
+                                        to the public catalog?
+                                    </p>
+
+                                    <p>
+                                        Users will be able to purchase this game again.
+                                    </p>
+
+                                    <button type="submit">
+                                        Confirm Restore
+                                    </button>
+
+                                    <button type="button"
+                                            autofocus
+                                            data-dialog-close>
+
+                                        Cancel
+
+                                    </button>
+
+                                </dialog>
+
+                            </form>
+
+                        <?php else: ?>
+
+                            <form action="delete_game.php" method="POST">
+
+                                <input type="hidden" name="game_id"
+                                       value="<?= (int)$game['GameID'] ?>">
+
+                                <input type="hidden" name="csrf_token"
+                                       value="<?= htmlspecialchars($_SESSION['csrf_token']) ?>">
+
+                                <button type="button"
+                                        data-dialog-open="archiveDialog-<?= (int)$game['GameID'] ?>">
+
+                                    Archive
+
+                                </button>
+
+                                <dialog id="archiveDialog-<?= (int)$game['GameID'] ?>">
+
+                                    <h2>Archive Game</h2>
+
+                                    <p>
+                                        Archive
+                                        <strong><?= htmlspecialchars($game['Title']) ?></strong>?
+                                    </p>
+
+                                    <p>
+                                        This game will be removed from the public
+                                        catalog and will no longer be available
+                                        for purchase.
+                                    </p>
+
+                                    <p>
+                                        Existing purchases and reviews will be preserved.
+                                    </p>
+
+                                    <button type="submit">
+                                        Confirm Archive
+                                    </button>
+
+                                    <button type="button"
+                                            autofocus
+                                            data-dialog-close>
+
+                                        Cancel
+
+                                    </button>
+
+                                </dialog>
+
+                            </form>
+
+                        <?php endif; ?>
 
                     </td>
 
@@ -262,7 +441,7 @@ $sortOptions = [
 
         </tbody>
 
-    </table>
+    </table></div>
 
     <div class="pagination">
 

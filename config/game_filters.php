@@ -1,6 +1,6 @@
 <?php
 
-function getGameFilters(array $input): array
+function getGameFilters(array $input, bool $isAdmin = false): array
 {
     $search = is_string($input['search'] ?? null)
         ? trim($input['search']) : '';
@@ -52,6 +52,26 @@ function getGameFilters(array $input): array
     $conditions = [];
     $params = [];
 
+    // Administrative status filter
+    $status = 'active';
+
+    if ($isAdmin) {
+
+        $status = $input['status'] ?? 'all';
+
+        if (!is_string($status) ||
+            !in_array($status, ['all', 'active', 'archived'], true)) {
+            $status = 'all';
+        }
+    }
+
+    // Control archived game visibility
+    if ($status === 'active') {
+        $conditions[] = 'g.DeletedAt IS NULL';
+    } elseif ($status === 'archived') {
+        $conditions[] = 'g.DeletedAt IS NOT NULL';
+    }
+
     if ($search !== '') {
         $conditions[] = 'g.Title LIKE ?';
         $params[] = '%' . $search . '%';
@@ -77,6 +97,7 @@ function getGameFilters(array $input): array
         'game_id' => $gameID ?: '',
         'category_id' => $categoryID ?: '',
         'developer' => $developer,
+        'status' => $status,
         'sort' => $sort,
         'limit' => $limit,
         'page' => $page,

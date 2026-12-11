@@ -29,14 +29,16 @@ if (!$gameID || $gameID < 1) {
 try {
 
     $stmt = $pdo->prepare(
-        "DELETE FROM Games WHERE GameID = ?"
+        "UPDATE Games
+         SET DeletedAt = CURRENT_TIMESTAMP
+         WHERE GameID = ? AND DeletedAt IS NULL"
     );
 
     $stmt->execute([$gameID]);
 
     if ($stmt->rowCount() === 0) {
         http_response_code(404);
-        exit('Game not found.');
+        exit('Game not found or already archived.');
     }
 
     header('Location: admin_games.php');
@@ -44,17 +46,8 @@ try {
 
 } catch (PDOException $e) {
 
-    if ((int)($e->errorInfo[1] ?? 0) === 1451) {
-        http_response_code(409);
-        exit(
-            'Cannot delete this game because it has associated ' .
-            'purchases or reviews. ' .
-            '<a href="admin_games.php">Return to Game Management</a>'
-        );
-    }
-
     error_log($e->getMessage());
 
     http_response_code(500);
-    exit('Unable to delete the game.');
+    exit('Unable to archive the game.');
 }

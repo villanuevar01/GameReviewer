@@ -1,8 +1,9 @@
 <?php
-session_start();
+require_once __DIR__ . '/config/session.php';
 
 require_once __DIR__ . '/config/database.php';
 require_once __DIR__ . '/components/star_rating.php';
+require_once __DIR__ . '/components/review_card.php';
 
 if (empty($_SESSION['csrf_token'])) {
     $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
@@ -12,6 +13,18 @@ if (empty($_SESSION['csrf_token'])) {
 $userID = isset($_SESSION['user_id'])
     ? (int)$_SESSION['user_id']
     : null;
+
+// Verify administrator privileges
+$isAdmin = false;
+
+if (isset($_SESSION['user_id'])) {
+    $roleStmt = $pdo->prepare(
+        "SELECT Role FROM Users WHERE UserID = ?"
+    );
+
+    $roleStmt->execute([$_SESSION['user_id']]);
+    $isAdmin = $roleStmt->fetchColumn() === 'admin';
+}
 
 // Get the selected game
 $selectedGame = filter_input(
@@ -199,49 +212,56 @@ $sortLabels = [
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Game Reviews - GameReviewer</title>
-    <link rel="stylesheet" href="css/style.css">
-    <link rel="stylesheet" href="css/star_rating.css">
-    <script src="js/star_rating.js" defer></script>
+    <link rel="stylesheet" href="css/style.css?v=136">
+    <link rel="stylesheet" href="css/star_rating.css?v=3">
+    <script src="js/star_rating.js?v=2" defer></script>
+    <script src="js/dialogs.js" defer></script>
+    <link rel="stylesheet" href="css/catalog-filters.css?v=2">
+    <link rel="icon" type="image/svg+xml" href="images/dinosaur.svg">
+    <script src="js/lasers.js" defer></script>
 </head>
 <body>
 
 <header>
-    <h1><span class="brand-game">GAME</span><span class="brand-reviewer">REVIEWER</span></h1>
-    <p>Share your thoughts about your favorite games.</p>
+    <a href="index.php" class="mascot-link" aria-label="GameReviewer home"><img src="images/dinosaur.svg" class="brand-dinosaur" alt=""></a>
+    <h1><a href="index.php" class="brand-link"><span class="brand-game">GAME</span><span class="brand-reviewer">REVIEWER</span></a></h1>
+
+    <p class="brand-slogan">Slogan coming soon...</p>
 
     <nav>
-        <a href="index.php">Home</a>
-        <a href="reviews.php">Reviews</a>
+        <a href="index.php">Explore</a>
+        <a href="reviews.php" class="nav-active" aria-current="page">Reviews</a>
 
-        <?php if ($userID !== null): ?>
+        <?php if (isset($_SESSION['user_id'])): ?>
 
             <a href="my_purchases.php">My Library</a>
+            <a href="profile.php?id=<?= (int)$_SESSION['user_id'] ?>">My Profile</a>
+
+            <?php if ($isAdmin): ?>
+                <a href="admin_games.php">Admin Panel</a>
+            <?php endif; ?>
 
             <span>
                 Welcome, <?= htmlspecialchars($_SESSION['username']) ?>
             </span>
 
             <form action="logout.php" method="POST">
-
-                <input type="hidden"
-                       name="csrf_token"
+                <input type="hidden" name="csrf_token"
                        value="<?= htmlspecialchars($_SESSION['csrf_token']) ?>">
 
                 <button type="submit">Logout</button>
-
             </form>
 
         <?php else: ?>
 
-            <a href="login.php">Login</a>
-            <a href="register.php">Register</a>
+            <a href="login.php">Log in</a>
+
 
         <?php endif; ?>
-
     </nav>
 </header>
 
-<main>
+<main class="catalog-main">
 
     <h2>Tell us what you thought!</h2>
 
@@ -263,15 +283,16 @@ $sortLabels = [
 
     <?php if ($userID !== null && !empty($games)): ?>
 
-        <form method="POST" action="reviews.php">
+        <form method="POST" action="reviews.php" class="game-details-panel">
 
             <input type="hidden"
                    name="csrf_token"
                    value="<?= htmlspecialchars($_SESSION['csrf_token'], ENT_QUOTES, 'UTF-8') ?>">
 
-            <label for="game_id">Choose a purchased game:</label>
 
-            <select name="game_id" id="game_id" required>
+
+            <select name="game_id" id="game_id"
+                    aria-label="Choose a purchased game" required>
 
                 <option value="">Select a game</option>
 
@@ -288,14 +309,11 @@ $sortLabels = [
 
             </select>
 
-            <p>Rating:</p>
-
             <?php renderStarRating(0, true); ?>
-
-            <label for="review_text">Your Review:</label>
 
             <textarea name="review_text"
                       id="review_text"
+                      aria-label="Your review"
                       maxlength="2000"
                       rows="5"></textarea>
 
@@ -322,49 +340,75 @@ $sortLabels = [
 
         <h2>Game Reviews</h2>
 
-        <form method="GET" action="reviews.php">
+<section class="catalog-filter-panel" aria-label="Catalog filters">
 
-            <label for="search">Search Game:</label>
+        <form method="GET" action="reviews.php" class="catalog-filter-form">
 
-            <input type="text"
-                   name="search"
-                   id="search"
-                   placeholder="Game title"
-                   value="<?= htmlspecialchars($search) ?>">
+            <div class="catalog-search-row">
 
-            <label for="filter_game_id">Game ID:</label>
+                <div class="filter-field filter-search">
 
-            <input type="number"
-                   name="filter_game_id"
-                   id="filter_game_id"
-                   min="1"
-                   placeholder="Enter ID"
-                   value="<?= htmlspecialchars((string)($filterGameID ?: '')) ?>">
+                    <label for="search">Search Game</label>
 
-            <label for="sort">Sort by:</label>
+                    <input type="text" name="search" id="search"
+                           placeholder="Search reviews…"
+                           value="<?= htmlspecialchars($search) ?>">
 
-            <select name="sort" id="sort">
+                    <button type="submit"
+                            class="catalog-search-btn"
+                            aria-label="Search and apply filters">
 
-                <?php foreach ($sortLabels as $value => $label): ?>
+                        <svg viewBox="0 0 24 24"
+                             width="22" height="22"
+                             fill="none"
+                             stroke="currentColor"
+                             stroke-width="2"
+                             aria-hidden="true">
+                            <circle cx="10.5" cy="10.5" r="6.5"/>
+                            <path d="m16 16 5 5"/>
+                        </svg>
 
-                    <option value="<?= htmlspecialchars($value) ?>"
-                        <?= $sort === $value ? 'selected' : '' ?>>
+                    </button>
 
-                        <?= htmlspecialchars($label) ?>
+                </div>
 
-                    </option>
+                <details class="catalog-filter-menu" <?= $sort !== 'newest' ? 'open' : '' ?>>
+                    <summary> <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="8" cy="7" r="2" fill="#171717"/><circle cx="15" cy="12" r="2" fill="#171717"/><circle cx="10" cy="17" r="2" fill="#171717"/></svg> Filters</summary>
+                    <div class="catalog-filter-popover">
+                <div class="filter-field">
 
-                <?php endforeach; ?>
+                    <label for="sort">Sort by</label>
 
-            </select>
+                    <select name="sort" id="sort">
 
-            <button type="submit">Apply Filters</button>
+                        <?php foreach ($sortLabels as $value => $label): ?>
 
-            <a href="reviews.php">Reset Filters</a>
+                            <option value="<?= htmlspecialchars($value) ?>"
+                                <?= $sort === $value
+                                    ? 'selected' : '' ?>>
 
+                                <?= htmlspecialchars($label) ?>
+
+                            </option>
+
+                        <?php endforeach; ?>
+
+                    </select>
+
+                </div>
+
+                        <div class="catalog-menu-actions">
+                            <a href="reviews.php">Reset</a>
+                            <button type="submit">Apply filters</button>
+                        </div>
+                    </div>
+                </details>
+            </div>
         </form>
 
-        <p>Reviews found: <?= count($reviews) ?></p>
+    </section>
+
+
 
         <?php if (empty($reviews)): ?>
 
@@ -374,61 +418,7 @@ $sortLabels = [
 
             <?php foreach ($reviews as $review): ?>
 
-                <article>
-
-                    <h3>
-                        <a href="game_details.php?id=<?= (int)$review['GameID'] ?>">
-                            <?= htmlspecialchars($review['Title'], ENT_QUOTES, 'UTF-8') ?>
-                        </a>
-                    </h3>
-
-                    <p>Game ID: <?= (int)$review['GameID'] ?></p>
-
-                    <p>
-                        Reviewed by:
-                        <?= htmlspecialchars($review['Username'], ENT_QUOTES, 'UTF-8') ?>
-                    </p>
-
-                    <?php renderStarRating((float)$review['Rating']); ?>
-
-                    <p>
-                        <?= nl2br(htmlspecialchars($review['ReviewText'] ?? '', ENT_QUOTES, 'UTF-8')) ?>
-                    </p>
-
-                    <p>
-                        Date:
-                        <?= htmlspecialchars($review['ReviewDate'], ENT_QUOTES, 'UTF-8') ?>
-                    </p>
-
-                    <?php if ($userID !== null && $userID === (int)$review['UserID']): ?>
-
-                        <p>
-                            <a href="edit_review.php?id=<?= (int)$review['ReviewID'] ?>">
-                                Edit Review
-                            </a>
-                        </p>
-
-                        <form method="POST"
-                              action="delete_review.php"
-                              onsubmit="return confirm('Are you sure you want to delete this review?');">
-
-                            <input type="hidden"
-                                   name="review_id"
-                                   value="<?= (int)$review['ReviewID'] ?>">
-
-                            <input type="hidden"
-                                   name="csrf_token"
-                                   value="<?= htmlspecialchars($_SESSION['csrf_token'], ENT_QUOTES, 'UTF-8') ?>">
-
-                            <button type="submit">Delete Review</button>
-
-                        </form>
-
-                    <?php endif; ?>
-
-                    <hr>
-
-                </article>
+                <?php renderReviewCard($review, $userID, true, 'reviews'); ?>
 
             <?php endforeach; ?>
 

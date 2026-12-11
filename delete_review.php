@@ -1,6 +1,5 @@
 <?php
-session_start();
-
+require_once __DIR__ . '/config/session.php';
 require_once __DIR__ . '/config/database.php';
 
 // Require authentication
@@ -40,6 +39,31 @@ if (!$reviewID || $reviewID < 1) {
     exit('Invalid review ID.');
 }
 
+// Determine the original page
+$source = $_POST['source'] ?? 'reviews';
+
+if (!in_array($source, ['reviews', 'game_details', 'profile'], true)) {
+    $source = 'reviews';
+}
+
+// Retrieve the associated game and verify ownership
+$stmt = $pdo->prepare(
+    "SELECT GameID
+     FROM Reviews
+     WHERE ReviewID = ? AND UserID = ?"
+);
+
+$stmt->execute([$reviewID, $userID]);
+
+$review = $stmt->fetch(PDO::FETCH_ASSOC);
+
+if (!$review) {
+    http_response_code(404);
+    exit('Review not found.');
+}
+
+$gameID = (int)$review['GameID'];
+
 // Only delete reviews belonging to the authenticated user
 $stmt = $pdo->prepare(
     "DELETE FROM Reviews
@@ -53,5 +77,12 @@ if ($stmt->rowCount() === 0) {
     exit('Review not found.');
 }
 
-header('Location: reviews.php?deleted=1');
+// Return to the original page
+$returnURL = match ($source) {
+    'game_details' => "game_details.php?id={$gameID}&deleted=1#game-reviews",
+    'profile' => "profile.php?id={$userID}&deleted=1#profile-reviews",
+    default => 'reviews.php?deleted=1'
+};
+
+header('Location: ' . $returnURL);
 exit;

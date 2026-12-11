@@ -1,6 +1,5 @@
 <?php
-session_start();
-
+require_once __DIR__ . '/config/session.php';
 require_once __DIR__ . '/config/database.php';
 require_once __DIR__ . '/config/game_filters.php';
 
@@ -21,9 +20,18 @@ if (isset($_SESSION['user_id'])) {
 }
 
 // Load filters
-$filters = getGameFilters($_GET);
+$publicInput = array_intersect_key($_GET, array_flip([
+    'search', 'category_id', 'developer', 'sort', 'page'
+]));
+$allowedSorts = ['title_asc', 'title_desc', 'price_asc', 'price_desc',
+    'date_asc', 'date_desc'];
+if (!in_array($publicInput['sort'] ?? '', $allowedSorts, true)) {
+    $publicInput['sort'] = 'title_asc';
+}
+$publicInput['limit'] = '20';
+$filters = getGameFilters($publicInput);
 
-$limit = $filters['limit'];
+$limit = 20;
 $page = $filters['page'];
 
 // Retrieve available categories
@@ -33,7 +41,6 @@ $categories = $pdo->query(
      ORDER BY CategoryName ASC"
 )->fetchAll(PDO::FETCH_ASSOC);
 
-// Shared SQL structure
 $from = "
     FROM Games g
     JOIN Developers d ON g.DeveloperID = d.DeveloperID
@@ -49,17 +56,13 @@ $countStmt->execute($filters['params']);
 
 $totalGames = (int)$countStmt->fetchColumn();
 
-// Calculate pagination
 $totalPages = max(1, (int)ceil($totalGames / $limit));
-
 $page = min($page, $totalPages);
-
 $offset = ($page - 1) * $limit;
 
 // Retrieve filtered games
 $stmt = $pdo->prepare(
-    "SELECT g.GameID, g.Title, g.Description,
-            g.Price, g.ReleaseDate,
+    "SELECT g.GameID, g.Title, g.Price,
             d.DeveloperName, c.CategoryName "
     . $from
     . $filters['where']
@@ -89,13 +92,25 @@ function pageUrl(int $page, array $filters): string
 {
     return 'index.php?' . http_build_query([
         'search' => $filters['search'],
-        'game_id' => $filters['game_id'],
         'category_id' => $filters['category_id'],
         'developer' => $filters['developer'],
         'sort' => $filters['sort'],
-        'limit' => $filters['limit'],
         'page' => $page
     ]);
+}
+
+// Locate locally stored game covers
+function gameCover(int $gameID): ?string
+{
+    foreach (['webp', 'jpg', 'png'] as $extension) {
+        $path = "images/covers/{$gameID}.{$extension}";
+
+        if (is_file(__DIR__ . '/' . $path)) {
+            return $path;
+        }
+    }
+
+    return null;
 }
 
 $sortOptions = [
@@ -103,8 +118,6 @@ $sortOptions = [
     'title_desc' => 'Title: Z-A',
     'price_asc' => 'Price: Low to High',
     'price_desc' => 'Price: High to Low',
-    'id_asc' => 'ID: Ascending',
-    'id_desc' => 'ID: Descending',
     'date_asc' => 'Release Date: Oldest First',
     'date_desc' => 'Release Date: Newest First',
     'category_asc' => 'Category: A-Z'
@@ -115,22 +128,29 @@ $sortOptions = [
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>GameReviewer</title>
-    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/style.css?v=136">
+    <link rel="icon" type="image/svg+xml" href="images/dinosaur.svg">
+    <link rel="stylesheet" href="css/catalog-filters.css?v=1">
+    <script src="js/lasers.js" defer></script>
 </head>
 <body>
 
 <header>
-    <h1><span class="brand-game">GAME</span><span class="brand-reviewer">REVIEWER</span></h1>
-    <p>Discover, explore, and review your favorite video games.</p>
+    <a href="index.php" class="mascot-link" aria-label="GameReviewer home"><img src="images/dinosaur.svg" class="brand-dinosaur" alt=""></a>
+    <h1><a href="index.php" class="brand-link"><span class="brand-game">GAME</span><span class="brand-reviewer">REVIEWER</span></a></h1>
+
+    <p class="brand-slogan">Slogan coming soon...</p>
 
     <nav>
-        <a href="index.php">Home</a>
+        <a href="index.php" class="nav-active" aria-current="page">Explore</a>
         <a href="reviews.php">Reviews</a>
 
         <?php if (isset($_SESSION['user_id'])): ?>
 
             <a href="my_purchases.php">My Library</a>
+            <a href="profile.php?id=<?= (int)$_SESSION['user_id'] ?>">My Profile</a>
 
             <?php if ($isAdmin): ?>
                 <a href="admin_games.php">Admin Panel</a>
@@ -149,166 +169,257 @@ $sortOptions = [
 
         <?php else: ?>
 
-            <a href="login.php">Login</a>
-            <a href="register.php">Register</a>
+            <a href="login.php">Log in</a>
+
 
         <?php endif; ?>
     </nav>
 </header>
 
-<h2>Available Games</h2>
+<main class="catalog-main">
 
-<form method="GET" action="index.php">
+<section class="catalog-filter-panel" aria-label="Catalog filters">
 
-    <label for="search">Search Game:</label>
-    <input type="text" name="search" id="search"
-           placeholder="Game title"
-           value="<?= htmlspecialchars($filters['search']) ?>">
+        <form method="GET" action="index.php" class="catalog-filter-form">
 
-    <label for="game_id">Game ID:</label>
-    <input type="number" name="game_id" id="game_id"
-           min="1" placeholder="Enter ID"
-           value="<?= htmlspecialchars((string)$filters['game_id']) ?>">
+            <div class="catalog-search-row">
 
-    <label for="category_id">Category:</label>
-    <select name="category_id" id="category_id">
+                <div class="filter-field filter-search">
 
-        <option value="">All Categories</option>
+                    <label for="search">Search Game</label>
 
-        <?php foreach ($categories as $category): ?>
+                    <input type="text" name="search" id="search"
+                           placeholder="We MIGHT have it…"
+                           value="<?= htmlspecialchars($filters['search']) ?>">
 
-            <option value="<?= (int)$category['CategoryID'] ?>"
-                <?= (string)$filters['category_id'] ===
-                    (string)$category['CategoryID']
-                    ? 'selected' : '' ?>>
+                    <button type="submit"
+                            class="catalog-search-btn"
+                            aria-label="Search and apply filters">
 
-                <?= htmlspecialchars($category['CategoryName']) ?>
+                        <svg viewBox="0 0 24 24"
+                             width="22" height="22"
+                             fill="none"
+                             stroke="currentColor"
+                             stroke-width="2"
+                             aria-hidden="true">
+                            <circle cx="10.5" cy="10.5" r="6.5"/>
+                            <path d="m16 16 5 5"/>
+                        </svg>
 
-            </option>
+                    </button>
 
-        <?php endforeach; ?>
+                </div>
 
-    </select>
+                <details class="catalog-filter-menu" <?= (!empty($filters['category_id']) || !empty($filters['developer']) || $filters['sort'] !== 'title_asc') ? 'open' : '' ?>>
+                    <summary> <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="8" cy="7" r="2" fill="#171717"/><circle cx="15" cy="12" r="2" fill="#171717"/><circle cx="10" cy="17" r="2" fill="#171717"/></svg> Filters</summary>
+                    <div class="catalog-filter-popover">
+                <div class="filter-field">
 
-    <label for="developer">Developer:</label>
-    <input type="text" name="developer" id="developer"
-           placeholder="Developer name"
-           value="<?= htmlspecialchars($filters['developer']) ?>">
+                    <label for="category_id">Category</label>
 
-    <label for="sort">Sort by:</label>
-    <select name="sort" id="sort">
+                    <select name="category_id" id="category_id">
 
-        <?php foreach ($sortOptions as $value => $label): ?>
+                        <option value="">All Categories</option>
 
-            <option value="<?= htmlspecialchars($value) ?>"
-                <?= $filters['sort'] === $value
-                    ? 'selected' : '' ?>>
+                        <?php foreach ($categories as $category): ?>
 
-                <?= htmlspecialchars($label) ?>
+                            <option value="<?= (int)$category['CategoryID'] ?>"
+                                <?= (string)$filters['category_id'] ===
+                                    (string)$category['CategoryID']
+                                    ? 'selected' : '' ?>>
 
-            </option>
+                                <?= htmlspecialchars($category['CategoryName']) ?>
 
-        <?php endforeach; ?>
+                            </option>
 
-    </select>
+                        <?php endforeach; ?>
 
-    <label for="limit">Games per page:</label>
-    <select name="limit" id="limit">
+                    </select>
 
-        <?php foreach ([20, 40, 60, 80, 100] as $option): ?>
+                </div>
 
-            <option value="<?= $option ?>"
-                <?= $limit === $option ? 'selected' : '' ?>>
+                <div class="filter-field">
 
-                <?= $option ?>
+                    <label for="developer">Developer</label>
 
-            </option>
+                    <input type="text" name="developer" id="developer"
+                           placeholder="Developer name"
+                           value="<?= htmlspecialchars($filters['developer']) ?>">
 
-        <?php endforeach; ?>
+                </div>
 
-    </select>
+                <div class="filter-field">
 
-    <button type="submit">Apply Filters</button>
+                    <label for="sort">Sort by</label>
 
-    <a href="index.php">Reset Filters</a>
+                    <select name="sort" id="sort">
 
-</form>
+                        <?php foreach ($sortOptions as $value => $label): ?>
 
-<p>Games found: <?= $totalGames ?></p>
+                            <option value="<?= htmlspecialchars($value) ?>"
+                                <?= $filters['sort'] === $value
+                                    ? 'selected' : '' ?>>
 
-<?php if (empty($games)): ?>
+                                <?= htmlspecialchars($label) ?>
 
-    <p>No games found matching your filters.</p>
+                            </option>
 
-<?php endif; ?>
+                        <?php endforeach; ?>
 
-<div class="game-grid">
+                    </select>
 
-    <?php foreach ($games as $game): ?>
+                </div>
 
-        <div class="game-card">
+                        <div class="catalog-menu-actions">
+                            <a href="index.php">Reset</a>
+                            <button type="submit">Apply filters</button>
+                        </div>
+                    </div>
+                </details>
+            </div>
+        </form>
 
-            <h3>
-                <a href="game_details.php?id=<?= (int)$game['GameID'] ?>">
-                    <?= htmlspecialchars($game['Title']) ?>
-                </a>
-            </h3>
+    </section>
 
-            <p>Game ID: <?= (int)$game['GameID'] ?></p>
 
-            <p>
-                <?= htmlspecialchars($game['Description'] ?? '') ?>
-            </p>
 
-            <p>
-                Developer:
-                <?= htmlspecialchars($game['DeveloperName']) ?>
-            </p>
+    <?php if (empty($games)): ?>
 
-            <p>
-                Category:
-                <?= htmlspecialchars($game['CategoryName']) ?>
-            </p>
+        <section class="catalog-empty">
+            <h3>No games found</h3>
+            <p>Try adjusting your search or filters.</p>
+            <a href="index.php" class="btn">Browse All Games</a>
+        </section>
 
-            <p class="price">
-                $<?= htmlspecialchars($game['Price']) ?>
-            </p>
+    <?php else: ?>
 
-            <p>
-                <a href="reviews.php?game_id=<?= (int)$game['GameID'] ?>">
-                    Already played it?
-                </a>
-            </p>
+        <div class="game-grid catalog-grid">
+
+            <?php foreach ($games as $game): ?>
+
+                <?php
+                $gameID = (int)$game['GameID'];
+                $cover = gameCover($gameID);
+                ?>
+
+                <article class="game-card catalog-card">
+
+                    <a href="game_details.php?id=<?= $gameID ?>"
+                       class="game-cover"
+                       aria-label="View <?= htmlspecialchars($game['Title']) ?>">
+
+                        <?php if ($cover !== null): ?>
+
+                            <img src="<?= htmlspecialchars($cover) ?>"
+                                 alt="<?= htmlspecialchars($game['Title']) ?>"
+                                 loading="lazy"
+                                 width="640"
+                                 height="360">
+
+                        <?php else: ?>
+
+                            <div class="cover-placeholder">
+
+                                <svg viewBox="0 0 24 24"
+                                     width="48"
+                                     height="48"
+                                     fill="none"
+                                     stroke="currentColor"
+                                     stroke-width="1.5"
+                                     aria-hidden="true">
+
+                                    <path d="M6 6h12c2 0 3 2 4 6l.5 3c.5 3-2 4-4 2l-3-3h-7l-3 3c-2 2-4.5 1-4-2L2 12c1-4 2-6 4-6Z"/>
+                                    <path d="M7 8v6M4 11h6"/>
+                                    <circle cx="16" cy="10" r="1"/>
+                                    <circle cx="19" cy="12" r="1"/>
+
+                                </svg>
+
+                                <span>GAMEREVIEWER</span>
+
+                            </div>
+
+                        <?php endif; ?>
+
+                    </a>
+
+                    <div class="catalog-card-content">
+
+                        <span class="game-category">
+                            <?= htmlspecialchars($game['CategoryName']) ?>
+                        </span>
+
+                        <h3>
+                            <a href="game_details.php?id=<?= $gameID ?>">
+                                <?= htmlspecialchars($game['Title']) ?>
+                            </a>
+                        </h3>
+
+                        <p class="game-developer">
+                            <?= htmlspecialchars($game['DeveloperName']) ?>
+                        </p>
+
+                        <div class="catalog-card-footer">
+
+                            <span class="catalog-price">
+
+                                <?php if ((float)$game['Price'] === 0.0): ?>
+
+                                    Free
+
+                                <?php else: ?>
+
+                                    $<?= number_format((float)$game['Price'], 2) ?>
+
+                                <?php endif; ?>
+
+                            </span>
+
+                            <a class="btn catalog-details-btn"
+                               href="game_details.php?id=<?= $gameID ?>">
+                                Buy
+                            </a>
+
+                        </div>
+
+                        <a class="catalog-review-link"
+                           href="reviews.php?game_id=<?= $gameID ?>">
+                            Already played it?
+                        </a>
+
+                    </div>
+
+                </article>
+
+            <?php endforeach; ?>
 
         </div>
 
-    <?php endforeach; ?>
+        <nav class="pagination catalog-pagination" aria-label="Catalog pagination">
 
-    <div class="pagination">
+            <?php if ($page > 1): ?>
 
-        <?php if ($page > 1): ?>
+                <a href="<?= htmlspecialchars(pageUrl($page - 1, $filters)) ?>">
+                    Previous
+                </a>
 
-            <a href="<?= htmlspecialchars(pageUrl($page - 1, $filters)) ?>">
-                Previous
-            </a>
+            <?php endif; ?>
 
-        <?php endif; ?>
+            <span>Page <?= $page ?> of <?= $totalPages ?></span>
 
-        <span>
-            Page <?= $page ?> of <?= $totalPages ?>
-        </span>
+            <?php if ($page < $totalPages): ?>
 
-        <?php if ($page < $totalPages): ?>
+                <a href="<?= htmlspecialchars(pageUrl($page + 1, $filters)) ?>">
+                    Next
+                </a>
 
-            <a href="<?= htmlspecialchars(pageUrl($page + 1, $filters)) ?>">
-                Next
-            </a>
+            <?php endif; ?>
 
-        <?php endif; ?>
+        </nav>
 
-    </div>
+    <?php endif; ?>
 
-</div>
+</main>
 
 </body>
 </html>

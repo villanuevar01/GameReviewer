@@ -1,6 +1,5 @@
 <?php
-session_start();
-
+require_once __DIR__ . '/config/session.php';
 require_once __DIR__ . '/config/database.php';
 
 // Require authentication
@@ -38,11 +37,11 @@ if (!$gameID || $gameID < 1) {
     exit('Invalid game ID.');
 }
 
-// Retrieve the game and its actual price
+// Retrieve an active game
 $stmt = $pdo->prepare(
     "SELECT GameID, Price
      FROM Games
-     WHERE GameID = ?"
+     WHERE GameID = ? AND DeletedAt IS NULL"
 );
 
 $stmt->execute([$gameID]);
@@ -50,7 +49,7 @@ $game = $stmt->fetch(PDO::FETCH_ASSOC);
 
 if (!$game) {
     http_response_code(404);
-    exit('Game not found.');
+    exit('Game not found or no longer available.');
 }
 
 // Check whether the user already owns the game
@@ -73,14 +72,17 @@ try {
     $stmt = $pdo->prepare(
         "INSERT INTO Purchases
          (UserID, GameID, TotalPrice)
-         VALUES (?, ?, ?)"
+         SELECT ?, GameID, Price
+         FROM Games
+         WHERE GameID = ? AND DeletedAt IS NULL"
     );
 
-    $stmt->execute([
-        $userID,
-        $gameID,
-        $game['Price']
-    ]);
+    $stmt->execute([$userID, $gameID]);
+
+    if ($stmt->rowCount() === 0) {
+        http_response_code(404);
+        exit('Game is no longer available.');
+    }
 
 } catch (PDOException $e) {
 

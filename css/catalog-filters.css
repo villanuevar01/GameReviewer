@@ -1,0 +1,125 @@
+.catalog-main .catalog-filter-panel {
+    padding: 0;
+    margin: 0 auto 24px;
+}
+
+.catalog-search-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+}
+
+.catalog-search-row .filter-search {
+    flex: 1;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    margin: 0;
+}
+
+.catalog-search-row .filter-search label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+.catalog-search-row .filter-search input[type="text"] {
+    flex: 1;
+    min-width: 0;
+    height: 52px;
+    margin: 0;
+    box-sizing: border-box;
+}
+
+.catalog-search-row .catalog-search-btn {
+    height: 52px;
+    margin: 0;
+    box-sizing: border-box;
+}
+
+.catalog-filter-menu {
+    position: relative;
+    flex-shrink: 0;
+    margin: 0;
+    padding: 0;
+}
+
+.catalog-filter-menu summary {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    height: 52px;
+    min-width: 120px;
+    padding: 0 16px;
+    margin: 0;
+    box-sizing: border-box;
+    background: #171717;
+    border: 1px solid #404040;
+    border-radius: 6px;
+    color: #d4d4d4;
+    font-size: .95rem;
+    font-weight: 600;
+    line-height: 1;
+    cursor: pointer;
+    list-style: none;
+}
+
+.catalog-filter-menu summary::-webkit-details-marker {
+    display: none;
+}
+
+.catalog-filter-menu summary::after {
+    content: none;
+}
+
+.catalog-filter-menu summary:hover,
+.catalog-filter-menu[open] summary {
+    background: #202020;
+    border-color: var(--primary);
+    color: #ffffff;
+}
+
+.catalog-filter-menu summary:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+}
+
+.catalog-filter-popover {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 8px);
+    width: min(320px, calc(100vw - 32px));
+    z-index: 10;
+    background: #171717;
+    border: 1px solid #404040;
+    border-radius: 8px;
+    padding: 18px;
+    box-shadow: 0 12px 30px #0009;
+    display: grid;
+    gap: 14px;
+}
+
+.catalog-filter-popover .filter-field input,
+.catalog-filter-popover .filter-field select {
+    width: 100%;
+    margin: 0;
+}
+
+.catalog-menu-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+@media (max-width: 600px) {
+    .catalog-search-row { flex-wrap: wrap; }
+    .catalog-search-row .filter-search { flex-basis: 100%; }
+    .catalog-filter-menu { margin-left: auto; }
+}

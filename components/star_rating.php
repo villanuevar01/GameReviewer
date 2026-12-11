@@ -2,7 +2,7 @@
 
 function renderStarRating(float $rating = 0, bool $interactive = false): void
 {
-    $rating = max(0, min(5, $rating));
+    $rating = round(max(0, min(5, $rating)) * 2) / 2;
     $formattedRating = (string)$rating;
     ?>
 
@@ -22,12 +22,17 @@ function renderStarRating(float $rating = 0, bool $interactive = false): void
             <?php for ($i = 1; $i <= 5; $i++): ?>
 
                 <?php
-                $fill = max(0, min(1, $rating - ($i - 1))) * 100;
+                $fill = max(0, min(1, $rating - ($i - 1)));
+
+                $fillClass = match (true) {
+                    $fill >= 1 => 'fill-full',
+                    $fill >= 0.5 => 'fill-half',
+                    default => 'fill-empty'
+                };
                 ?>
 
-                <span class="star"
-                      data-star="<?= $i ?>"
-                      style="--fill: <?= $fill ?>%">
+                <span class="star <?= $fillClass ?>"
+                      data-star="<?= $i ?>">
 
                     <span class="star-empty">☆</span>
                     <span class="star-filled">★</span>
@@ -37,10 +42,6 @@ function renderStarRating(float $rating = 0, bool $interactive = false): void
             <?php endfor; ?>
 
         </div>
-
-        <span class="rating-value">
-            <?= $formattedRating ?>/5
-        </span>
 
     </div>
 

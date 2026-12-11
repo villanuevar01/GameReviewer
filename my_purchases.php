@@ -1,5 +1,5 @@
 <?php
-session_start();
+require_once __DIR__ . '/config/session.php';
 
 require_once __DIR__ . '/config/database.php';
 require_once __DIR__ . '/config/game_filters.php';
@@ -16,8 +16,28 @@ if (empty($_SESSION['csrf_token'])) {
     $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
 }
 
+// Verify administrator privileges
+$isAdmin = false;
+
+if (isset($_SESSION['user_id'])) {
+    $roleStmt = $pdo->prepare(
+        "SELECT Role FROM Users WHERE UserID = ?"
+    );
+
+    $roleStmt->execute([$_SESSION['user_id']]);
+    $isAdmin = $roleStmt->fetchColumn() === 'admin';
+}
+
 // Load filters
-$filters = getGameFilters($_GET);
+$input = array_intersect_key($_GET, array_flip(['search','category_id','developer','sort','page']));
+$input['limit'] = '20';
+$filters = getGameFilters($input);
+
+// Include archived games in the owner's library
+$filters['conditions'] = array_values(array_filter(
+    $filters['conditions'],
+    static fn($condition) => $condition !== 'g.DeletedAt IS NULL'
+));
 
 $limit = $filters['limit'];
 $page = $filters['page'];
@@ -88,7 +108,7 @@ if ($filters['sort'] === 'price_asc') {
 // Retrieve filtered purchased games
 $stmt = $pdo->prepare(
     "SELECT p.PurchaseID, p.PurchaseDate, p.TotalPrice,
-            g.GameID, g.Title, g.Description, g.ReleaseDate,
+            g.GameID, g.Title, g.Description, g.ReleaseDate, g.DeletedAt,
             d.DeveloperName, c.CategoryName "
     . $from
     . $where
@@ -118,22 +138,32 @@ function pageUrl(int $page, array $filters): string
 {
     return 'my_purchases.php?' . http_build_query([
         'search' => $filters['search'],
-        'game_id' => $filters['game_id'],
         'category_id' => $filters['category_id'],
         'developer' => $filters['developer'],
         'sort' => $filters['sort'],
-        'limit' => $filters['limit'],
         'page' => $page
     ]);
+}
+
+// Locate locally stored game covers
+function gameCover(int $gameID): ?string
+{
+    foreach (['webp', 'jpg', 'png'] as $extension) {
+        $path = "images/covers/{$gameID}.{$extension}";
+
+        if (is_file(__DIR__ . '/' . $path)) {
+            return $path;
+        }
+    }
+
+    return null;
 }
 
 $sortOptions = [
     'title_asc' => 'Title: A-Z',
     'title_desc' => 'Title: Z-A',
-    'price_asc' => 'Purchase Price: Low to High',
-    'price_desc' => 'Purchase Price: High to Low',
-    'id_asc' => 'ID: Ascending',
-    'id_desc' => 'ID: Descending',
+    'price_asc' => 'Price: Low to High',
+    'price_desc' => 'Price: High to Low',
     'date_asc' => 'Release Date: Oldest First',
     'date_desc' => 'Release Date: Newest First',
     'category_asc' => 'Category: A-Z'
@@ -146,42 +176,55 @@ $sortOptions = [
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>My Library - GameReviewer</title>
-    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/style.css?v=136">
+    <script src="js/dialogs.js" defer></script>
+    <link rel="stylesheet" href="css/catalog-filters.css?v=2">
+    <link rel="icon" type="image/svg+xml" href="images/dinosaur.svg">
+    <script src="js/lasers.js" defer></script>
 </head>
 
 <body>
 
 <header>
+    <a href="index.php" class="mascot-link" aria-label="GameReviewer home"><img src="images/dinosaur.svg" class="brand-dinosaur" alt=""></a>
+    <h1><a href="index.php" class="brand-link"><span class="brand-game">GAME</span><span class="brand-reviewer">REVIEWER</span></a></h1>
 
-    <h1><span class="brand-game">GAME</span><span class="brand-reviewer">REVIEWER</span></h1>
-
-    <p>Your personal game library.</p>
+    <p class="brand-slogan">Slogan coming soon...</p>
 
     <nav>
-
-        <a href="index.php">Home</a>
+        <a href="index.php">Explore</a>
         <a href="reviews.php">Reviews</a>
-        <a href="my_purchases.php">My Library</a>
 
-        <span>
-            Welcome, <?= htmlspecialchars($_SESSION['username']) ?>
-        </span>
+        <?php if (isset($_SESSION['user_id'])): ?>
 
-        <form action="logout.php" method="POST">
+            <a href="my_purchases.php" class="nav-active" aria-current="page">My Library</a>
+            <a href="profile.php?id=<?= (int)$_SESSION['user_id'] ?>">My Profile</a>
 
-            <input type="hidden"
-                   name="csrf_token"
-                   value="<?= htmlspecialchars($_SESSION['csrf_token']) ?>">
+            <?php if ($isAdmin): ?>
+                <a href="admin_games.php">Admin Panel</a>
+            <?php endif; ?>
 
-            <button type="submit">Logout</button>
+            <span>
+                Welcome, <?= htmlspecialchars($_SESSION['username']) ?>
+            </span>
 
-        </form>
+            <form action="logout.php" method="POST">
+                <input type="hidden" name="csrf_token"
+                       value="<?= htmlspecialchars($_SESSION['csrf_token']) ?>">
 
+                <button type="submit">Logout</button>
+            </form>
+
+        <?php else: ?>
+
+            <a href="login.php">Log in</a>
+
+
+        <?php endif; ?>
     </nav>
-
 </header>
 
-<main>
+<main class="catalog-main">
 
     <h2>My Library</h2>
 
@@ -195,83 +238,110 @@ $sortOptions = [
 
     <p>Total games owned: <?= $totalOwned ?></p>
 
-    <form method="GET" action="my_purchases.php">
+<section class="catalog-filter-panel" aria-label="Catalog filters">
 
-        <label for="search">Search Game:</label>
-        <input type="text" name="search" id="search"
-               placeholder="Game title"
-               value="<?= htmlspecialchars($filters['search']) ?>">
+        <form method="GET" action="my_purchases.php" class="catalog-filter-form">
 
-        <label for="game_id">Game ID:</label>
-        <input type="number" name="game_id" id="game_id"
-               min="1" placeholder="Enter ID"
-               value="<?= htmlspecialchars((string)$filters['game_id']) ?>">
+            <div class="catalog-search-row">
 
-        <label for="category_id">Category:</label>
-        <select name="category_id" id="category_id">
+                <div class="filter-field filter-search">
 
-            <option value="">All Categories</option>
+                    <label for="search">Search Game</label>
 
-            <?php foreach ($categories as $category): ?>
+                    <input type="text" name="search" id="search"
+                           placeholder="Search your library…"
+                           value="<?= htmlspecialchars($filters['search']) ?>">
 
-                <option value="<?= (int)$category['CategoryID'] ?>"
-                    <?= (string)$filters['category_id'] ===
-                        (string)$category['CategoryID']
-                        ? 'selected' : '' ?>>
+                    <button type="submit"
+                            class="catalog-search-btn"
+                            aria-label="Search and apply filters">
 
-                    <?= htmlspecialchars($category['CategoryName']) ?>
+                        <svg viewBox="0 0 24 24"
+                             width="22" height="22"
+                             fill="none"
+                             stroke="currentColor"
+                             stroke-width="2"
+                             aria-hidden="true">
+                            <circle cx="10.5" cy="10.5" r="6.5"/>
+                            <path d="m16 16 5 5"/>
+                        </svg>
 
-                </option>
+                    </button>
 
-            <?php endforeach; ?>
+                </div>
 
-        </select>
+                <details class="catalog-filter-menu" <?= (!empty($filters['category_id']) || !empty($filters['developer']) || $filters['sort'] !== 'title_asc') ? 'open' : '' ?>>
+                    <summary> <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="8" cy="7" r="2" fill="#171717"/><circle cx="15" cy="12" r="2" fill="#171717"/><circle cx="10" cy="17" r="2" fill="#171717"/></svg> Filters</summary>
+                    <div class="catalog-filter-popover">
+                <div class="filter-field">
 
-        <label for="developer">Developer:</label>
-        <input type="text" name="developer" id="developer"
-               placeholder="Developer name"
-               value="<?= htmlspecialchars($filters['developer']) ?>">
+                    <label for="category_id">Category</label>
 
-        <label for="sort">Sort by:</label>
-        <select name="sort" id="sort">
+                    <select name="category_id" id="category_id">
 
-            <?php foreach ($sortOptions as $value => $label): ?>
+                        <option value="">All Categories</option>
 
-                <option value="<?= htmlspecialchars($value) ?>"
-                    <?= $filters['sort'] === $value
-                        ? 'selected' : '' ?>>
+                        <?php foreach ($categories as $category): ?>
 
-                    <?= htmlspecialchars($label) ?>
+                            <option value="<?= (int)$category['CategoryID'] ?>"
+                                <?= (string)$filters['category_id'] ===
+                                    (string)$category['CategoryID']
+                                    ? 'selected' : '' ?>>
 
-                </option>
+                                <?= htmlspecialchars($category['CategoryName']) ?>
 
-            <?php endforeach; ?>
+                            </option>
 
-        </select>
+                        <?php endforeach; ?>
 
-        <label for="limit">Games per page:</label>
-        <select name="limit" id="limit">
+                    </select>
 
-            <?php foreach ([20, 40, 60, 80, 100] as $option): ?>
+                </div>
 
-                <option value="<?= $option ?>"
-                    <?= $limit === $option ? 'selected' : '' ?>>
+                <div class="filter-field">
 
-                    <?= $option ?>
+                    <label for="developer">Developer</label>
 
-                </option>
+                    <input type="text" name="developer" id="developer"
+                           placeholder="Developer name"
+                           value="<?= htmlspecialchars($filters['developer']) ?>">
 
-            <?php endforeach; ?>
+                </div>
 
-        </select>
+                <div class="filter-field">
 
-        <button type="submit">Apply Filters</button>
+                    <label for="sort">Sort by</label>
 
-        <a href="my_purchases.php">Reset Filters</a>
+                    <select name="sort" id="sort">
 
-    </form>
+                        <?php foreach ($sortOptions as $value => $label): ?>
 
-    <p>Games found: <?= $totalGames ?></p>
+                            <option value="<?= htmlspecialchars($value) ?>"
+                                <?= $filters['sort'] === $value
+                                    ? 'selected' : '' ?>>
+
+                                <?= htmlspecialchars($label) ?>
+
+                            </option>
+
+                        <?php endforeach; ?>
+
+                    </select>
+
+                </div>
+
+                        <div class="catalog-menu-actions">
+                            <a href="my_purchases.php">Reset</a>
+                            <button type="submit">Apply filters</button>
+                        </div>
+                    </div>
+                </details>
+            </div>
+        </form>
+
+    </section>
+
+
 
     <?php if ($totalOwned === 0): ?>
 
@@ -285,63 +355,64 @@ $sortOptions = [
 
     <?php else: ?>
 
-        <div class="game-grid">
+        <div class="game-grid catalog-grid">
 
             <?php foreach ($purchases as $purchase): ?>
 
-                <article class="game-card">
+                <?php $gameID = (int)$purchase['GameID']; $cover = gameCover($gameID); ?>
+                <article class="game-card catalog-card">
 
-                    <h3>
-                        <a href="game_details.php?id=<?= (int)$purchase['GameID'] ?>">
-                            <?= htmlspecialchars($purchase['Title']) ?>
-                        </a>
-                    </h3>
+                    <a href="game_details.php?id=<?= $gameID ?>"
+                       class="game-cover"
+                       aria-label="View <?= htmlspecialchars($purchase['Title']) ?>">
 
-                    <p>Game ID: <?= (int)$purchase['GameID'] ?></p>
+                        <?php if ($cover !== null): ?>
 
-                    <p>
-                        <?= htmlspecialchars($purchase['Description'] ?? '') ?>
-                    </p>
+                            <img src="<?= htmlspecialchars($cover) ?>"
+                                 alt="<?= htmlspecialchars($purchase['Title']) ?>"
+                                 loading="lazy"
+                                 width="640"
+                                 height="360">
 
-                    <p>
-                        Developer:
-                        <?= htmlspecialchars($purchase['DeveloperName']) ?>
-                    </p>
+                        <?php else: ?>
 
-                    <p>
-                        Category:
-                        <?= htmlspecialchars($purchase['CategoryName']) ?>
-                    </p>
+                            <div class="cover-placeholder">
 
-                    <p>
-                        Purchase Date:
-                        <?= htmlspecialchars($purchase['PurchaseDate']) ?>
-                    </p>
+                                <svg viewBox="0 0 24 24"
+                                     width="48"
+                                     height="48"
+                                     fill="none"
+                                     stroke="currentColor"
+                                     stroke-width="1.5"
+                                     aria-hidden="true">
 
-                    <span class="owned-badge">Owned</span>
+                                    <path d="M6 6h12c2 0 3 2 4 6l.5 3c.5 3-2 4-4 2l-3-3h-7l-3 3c-2 2-4.5 1-4-2L2 12c1-4 2-6 4-6Z"/>
+                                    <path d="M7 8v6M4 11h6"/>
+                                    <circle cx="16" cy="10" r="1"/>
+                                    <circle cx="19" cy="12" r="1"/>
 
-                    <p class="price" title="Purchase price">
-                        $<?= htmlspecialchars($purchase['TotalPrice']) ?>
-                    </p>
+                                </svg>
 
-                    <div class="library-actions"
-                         style="margin-top: 0;">
+                                <span>GAMEREVIEWER</span>
 
-                        <a class="btn"
-                           href="reviews.php?game_id=<?= (int)$purchase['GameID'] ?>">
-                            Already played it?
-                        </a>
+                            </div>
 
-                        <button type="button"
-                                class="delete-btn"
-                                onclick="document.getElementById('deleteDialog-<?= (int)$purchase['PurchaseID'] ?>').showModal()">
+                        <?php endif; ?>
 
-                            Delete from Library
+                    </a>
 
-                        </button>
-
+                    <div class="catalog-card-content">
+                        <span class="game-category"><?= htmlspecialchars($purchase['CategoryName']) ?></span>
+                        <h3><a href="game_details.php?id=<?= $gameID ?>"><?= htmlspecialchars($purchase['Title']) ?></a></h3>
+                        <p class="game-developer"><?= htmlspecialchars($purchase['DeveloperName']) ?></p>
+                        <span class="owned-badge">Owned</span>
+                        <?php if ($purchase['DeletedAt'] !== null): ?><p>Archived</p><?php endif; ?>
+                        <div class="catalog-card-footer">
+                            <a class="btn catalog-details-btn" href="game_details.php?id=<?= $gameID ?>">View Game</a>
+                            <button type="button" class="delete-btn" data-dialog-open="deleteDialog-<?= (int)$purchase['PurchaseID'] ?>">Remove</button>
+                        </div>
+                        <a class="catalog-review-link" href="reviews.php?game_id=<?= $gameID ?>">Already played it?</a>
                     </div>
-
                     <dialog
                         id="deleteDialog-<?= (int)$purchase['PurchaseID'] ?>"
                         aria-labelledby="deleteTitle-<?= (int)$purchase['PurchaseID'] ?>">
@@ -359,7 +430,11 @@ $sortOptions = [
                         </p>
 
                         <p>
-                            You can purchase this game again at any time.
+                            <?php if ($purchase['DeletedAt'] !== null): ?>
+                                You cannot purchase this game again unless it is restored to the catalog.
+                            <?php else: ?>
+                                You can purchase this game again while it remains available.
+                            <?php endif; ?>
                         </p>
 
                         <form action="delete_purchase.php" method="POST">
@@ -377,7 +452,7 @@ $sortOptions = [
                                 <button type="button"
                                         class="cancel-btn"
                                         autofocus
-                                        onclick="this.closest('dialog').close()">
+                                        data-dialog-close>
 
                                     Cancel
 

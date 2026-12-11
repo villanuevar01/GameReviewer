@@ -1,5 +1,5 @@
 <?php
-session_start();
+require_once __DIR__ . '/config/session.php';
 require_once __DIR__ . '/config/database.php';
 
 $error = '';
@@ -59,21 +59,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Login - GameReviewer</title>
-    <link rel="stylesheet" href="css/style.css">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Log in - GameReviewer</title>
+    <link rel="stylesheet" href="css/style.css?v=136">
+<link rel="icon" type="image/svg+xml" href="images/dinosaur.svg">
+    <script src="js/lasers.js" defer></script>
+    <script src="js/password_toggle.js" defer></script>
 </head>
 <body>
 
 <header>
-    <h1><span class="brand-game">GAME</span><span class="brand-reviewer">REVIEWER</span></h1>
-    <nav>
-        <a href="index.php">Home</a>
-        <a href="register.php">Register</a>
-    </nav>
+    <a href="index.php" class="mascot-link" aria-label="GameReviewer home"><img src="images/dinosaur.svg" class="brand-dinosaur" alt=""></a>
+    <h1><a href="index.php" class="brand-link"><span class="brand-game">GAME</span><span class="brand-reviewer">REVIEWER</span></a></h1>
+    <p class="brand-slogan">Slogan coming soon...</p>
+<nav><a href="index.php">Explore</a><a href="reviews.php">Reviews</a><a href="login.php">Log in</a></nav>
 </header>
 
-<main>
-    <h2>Login</h2>
+<main class="auth-main"><section class="auth-card">
+    <h2>Log in</h2>
 
     <?php if ($error): ?>
         <p><?= htmlspecialchars($error) ?></p>
@@ -84,20 +87,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <input type="hidden" name="csrf_token"
                value="<?= htmlspecialchars($_SESSION['csrf_token']) ?>">
 
-        <label>Email:</label>
-        <input type="email" name="email" required>
+        <label for="email">Email</label>
+        <input type="email" name="email" id="email" autocomplete="email" required>
 
-        <label>Password:</label>
-        <input type="password" name="password" required>
+        <label for="password">Password</label>
+        <input type="password" name="password" id="password" autocomplete="current-password" required>
 
-        <button type="submit">Login</button>
+        <button type="submit">Log in</button>
 
     </form>
 
     <p>Don't have an account?
-        <a href="register.php">Register here</a>
+        <a href="register.php">Join us</a>
     </p>
-</main>
+</section></main>
 
 </body>
 </html>

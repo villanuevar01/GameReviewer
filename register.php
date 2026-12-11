@@ -1,5 +1,5 @@
 <?php
-session_start();
+require_once __DIR__ . '/config/session.php';
 require_once __DIR__ . '/config/database.php';
 
 $error = '';
@@ -78,23 +78,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Register - GameReviewer</title>
-    <link rel="stylesheet" href="css/style.css">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Join us - GameReviewer</title>
+    <link rel="stylesheet" href="css/style.css?v=136">
+<link rel="icon" type="image/svg+xml" href="images/dinosaur.svg">
+    <script src="js/lasers.js" defer></script>
+    <script src="js/password_toggle.js" defer></script>
 </head>
 <body>
 
 <header>
-    <h1><span class="brand-game">GAME</span><span class="brand-reviewer">REVIEWER</span></h1>
-
-    <nav>
-        <a href="index.php">Home</a>
-        <a href="login.php">Login</a>
-    </nav>
+    <a href="index.php" class="mascot-link" aria-label="GameReviewer home"><img src="images/dinosaur.svg" class="brand-dinosaur" alt=""></a>
+    <h1><a href="index.php" class="brand-link"><span class="brand-game">GAME</span><span class="brand-reviewer">REVIEWER</span></a></h1>
+    <p class="brand-slogan">Slogan coming soon...</p>
+<nav><a href="index.php">Explore</a><a href="reviews.php">Reviews</a><a href="login.php">Log in</a></nav>
 </header>
 
-<main>
+<main class="auth-main"><section class="auth-card">
 
-    <h2>Create an Account</h2>
+    <h2>Join us</h2>
 
     <?php if ($error): ?>
         <p><?= htmlspecialchars($error) ?></p>
@@ -143,11 +145,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                autocomplete="new-password"
                required>
 
-        <button type="submit">Register</button>
+        <button type="submit">Create account</button>
 
     </form>
+<p>Already have an account? <a href="login.php">Log in</a></p>
 
-</main>
+</section></main>
 
 </body>
 </html>

@@ -5,7 +5,6 @@ document.addEventListener('DOMContentLoaded', () => {
         const stars = widget.querySelectorAll('.star');
         const container = widget.querySelector('.stars');
         const input = widget.querySelector('input[name="rating"]');
-        const ratingValue = widget.querySelector('.rating-value');
 
         let selectedRating = Number(input.value) || 0;
 
@@ -16,13 +15,23 @@ document.addEventListener('DOMContentLoaded', () => {
                 const fill = Math.max(
                     0,
                     Math.min(1, rating - index)
-                ) * 100;
+                );
 
-                star.style.setProperty('--fill', `${fill}%`);
+                star.classList.remove(
+                    'fill-empty',
+                    'fill-half',
+                    'fill-full'
+                );
+
+                if (fill >= 1) {
+                    star.classList.add('fill-full');
+                } else if (fill >= 0.5) {
+                    star.classList.add('fill-half');
+                } else {
+                    star.classList.add('fill-empty');
+                }
 
             });
-
-            ratingValue.textContent = `${rating}/5`;
         }
 
         function getRating(event, star, index) {
@@ -36,9 +45,7 @@ document.addEventListener('DOMContentLoaded', () => {
         stars.forEach((star, index) => {
 
             star.addEventListener('mousemove', event => {
-
                 updateStars(getRating(event, star, index));
-
             });
 
             star.addEventListener('click', event => {
@@ -54,9 +61,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
 
         container.addEventListener('mouseleave', () => {
-
             updateStars(selectedRating);
-
         });
 
         updateStars(selectedRating);

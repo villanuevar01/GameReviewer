@@ -31,6 +31,7 @@ erDiagram
         DATE ReleaseDate
         INT DeveloperID FK
         INT CategoryID FK
+        DATETIME DeletedAt "Nullable - Soft Delete"
     }
     Reviews {
         INT ReviewID PK
@@ -321,3 +322,130 @@ Final Summary
 The GameReviewer project successfully implements a database-driven video game store and review website. Users can browse games, manage purchases, and submit reviews, while administrators can manage game records.
 
 Both required CRUD workflows were completed and tested successfully. The project also demonstrates relational database design, PHP and MariaDB integration, input validation, authentication, and team collaboration using GitHub.
+
+## Post-Capstone Update — December 10, 2026
+
+The following improvements were completed individually by Daniel Tobar (venorant) after
+the original group project for professional portfolio purposes.
+These changes were originally developed in the `security-hardening` branch.
+
+### Completed Improvements
+
+- Redesigned the website with a consistent interface and improved navigation.
+- Added game covers, descriptions, and release dates.
+- Implemented public user profiles and reusable review components.
+- Added game archiving and restoration without losing purchase or review records.
+- Improved database constraints and initialization scripts.
+- Containerized the application using Docker Compose.
+
+### Security Improvements
+
+- Centralized session management and security headers.
+- Implemented Content Security Policy (CSP).
+- Configured HttpOnly and SameSite session cookies.
+- Restricted HTTP access to internal configuration files in Docker.
+- Moved database credentials to environment variables.
+- Isolated MariaDB within the Docker network.
+
+### Security Testing
+
+OWASP ZAP was used to perform passive security scans before and after
+the security improvements.
+
+| Scan | Passed | Warnings | Failed |
+|---|---:|---:|---:|
+| Initial | 53 | 15 | 0 |
+| Intermediate | 55 | 13 | 0 |
+| Final | 62 | 6 | 0 |
+
+The number of warning rules was reduced by 60%.
+
+Manual testing also covered unauthorized access, review ownership,
+CSRF protection, and HTML output escaping.
+
+These results are limited to passive scans and targeted manual tests.
+
+### Docker Deployment
+
+The application uses two containers:
+
+- Apache with PHP 8.4
+- MariaDB 11.8 with persistent storage
+
+#### Installation
+
+Requirements: Docker, Docker Compose, Git, and Bash.
+
+1. Clone the repository:
+
+```bash
+git clone https://github.com/villanuevar01/GameReviewer.git
+cd GameReviewer
+```
+
+2. Create the environment file:
+
+```bash
+cp .env.example .env
+```
+
+Replace the placeholder passwords in `.env` with your own secure passwords.
+
+3. Start the containers:
+
+```bash
+docker compose up -d --build
+```
+
+4. Open the website:
+
+http://localhost:8080/GameReviewer/
+
+The database and game catalog are initialized automatically on the first run.
+
+Use `docker-compose` instead of `docker compose` if required by your installation.
+Linux users may need elevated permissions.
+
+#### Administrator Access
+
+1. Register a regular account on the website.
+2. Run the following command from the project directory:
+
+```bash
+bash create-admin.sh
+```
+
+3. Enter the username of the registered account.
+4. Log out and log back in with the same credentials.
+
+The account will now have access to the Admin Panel.
+
+#### Stop the Containers
+
+```bash
+docker compose down
+```
+
+Database records are preserved in a persistent Docker volume.
+
+### Additional Technologies
+
+- Docker and Docker Compose
+- OWASP ZAP
+- Bash
+- RAWG API
+
+### Limitations and Attribution
+
+- Purchases are simulated.
+- The application uses HTTP for local deployment.
+- Game metadata and cover images obtained from RAWG and Steam
+  are excluded from the public repository due to redistribution
+  restrictions.
+- The public version includes a sample game catalog and placeholder
+  images. The enriched catalog is retained locally for demonstration
+  purposes.
+
+Sources:
+- https://rawg.io/
+- https://store.steampowered.com/
