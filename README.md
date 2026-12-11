@@ -235,11 +235,99 @@ The review system has been successfully tested through all four CRUD operations:
 - Purchases are simulated without real payment processing.
 - The application uses HTTP in a local development environment.
 
+Project Overview
+
+GameReviewer is a video game store and review website developed using PHP, MariaDB, HTML, CSS, and JavaScript. Users can create accounts, browse games, purchase games through a simulated checkout system, and write reviews for games they own. Administrators can also manage games through a separate admin panel.
+
+Completed Features
+
+User registration, login, and logout.
+
+Session-based authentication and administrator permissions.
+
+Game catalog containing 100 games.
+
+Game search, filtering, sorting, and pagination.
+
+Individual game details.
+
+Simulated game purchases.
+
+Personal game library.
+
+Ability to remove games from the library.
+
+Reviews with interactive star ratings.
+
+Complete Reviews CRUD workflow.
+
+Complete Games CRUD workflow for administrators.
+
+Input validation, prepared SQL statements, and security checks.
+
+Updated website styling and navigation.
+
+Reviews CRUD: Users can create reviews for games they own, view submitted reviews, update their reviews, and delete their reviews.
+
+Games CRUD: Administrators can add new games, view existing games, edit game information, and delete games.
+
+For final testing, a new game was created through the administrator panel. The game appeared in the Game Management list, its information was successfully updated, and it was then deleted.
+
+Running the Project Locally
+
+GameReviewer was developed and tested using a Debian Linux environment with Apache, PHP, and MariaDB.
+
+Clone or download the GameReviewer GitHub repository.
+
+Place the project folder in the Apache web directory, such as /var/www/html/GameReviewer.
+
+Start Apache and MariaDB.
+
+Open phpMyAdmin and create the GameReviewer database.
+
+Import database/schema.sql to create the database tables.
+
+Import the available game seed data to populate the game catalog.
+
+Configure the PHP database connection with the appropriate database username and password.
+
+Ensure the application database account has the permissions required for its features.
+
+Open the GameReviewer website through the local Apache server.
+
+Register an account and log in to test the website.
+
+The port may be different depending on the Apache configuration or port forwarding setup.
+
+Administrator features require an account with the admin role.
+
+Security and Validation
+
+The application uses prepared SQL statements to help prevent SQL injection and password hashing to protect account passwords. Session-based authentication is used to manage logged-in users.
+
+The website also includes input validation, CSRF protection, and role-based access restrictions. Users must own a game before submitting a review, and administrator-only features are restricted to authorized accounts.
+
+Known Limitations
+
+Purchases are simulated and do not involve real payment processing.
+
+The website was tested using HTTP in a local development environment.
+
+Some game descriptions, covers, and release dates may still need improvement.
+
+Category Management CRUD is not fully implemented, but the project includes two complete CRUD workflows through Reviews and Games.
+
+Final Summary
+
+The GameReviewer project successfully implements a database-driven video game store and review website. Users can browse games, manage purchases, and submit reviews, while administrators can manage game records.
+
+Both required CRUD workflows were completed and tested successfully. The project also demonstrates relational database design, PHP and MariaDB integration, input validation, authentication, and team collaboration using GitHub.
+
 ## Post-Capstone Update — December 10, 2026
 
 The following improvements were completed individually by Daniel Tobar (venorant) after
 the original group project for professional portfolio purposes.
-These changes are maintained in the `security-hardening` branch.
+These changes were originally developed in the `security-hardening` branch.
 
 ### Completed Improvements
 
@@ -291,7 +379,7 @@ Requirements: Docker, Docker Compose, Git, and Bash.
 1. Clone the repository:
 
 ```bash
-git clone -b security-hardening https://github.com/villanuevar01/GameReviewer.git
+git clone https://github.com/villanuevar01/GameReviewer.git
 cd GameReviewer
 ```
 
