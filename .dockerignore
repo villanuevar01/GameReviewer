@@ -1,0 +1,11 @@
+.git
+.env
+.env.*
+config/database.php
+database/
+docker-compose.yml
+*.sql
+*.py
+*.json
+*.log
+*.md

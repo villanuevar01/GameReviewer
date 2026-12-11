@@ -8,7 +8,7 @@ CREATE TABLE Users (
     UserID INT AUTO_INCREMENT PRIMARY KEY,
     Username VARCHAR(50) NOT NULL UNIQUE,
     Email VARCHAR(100) NOT NULL UNIQUE,
-    PasswordHash VARCHAR(255) NULL,
+    PasswordHash VARCHAR(255) NOT NULL,
     Role ENUM('user', 'admin') NOT NULL DEFAULT 'user',
     DateJoined DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
@@ -34,6 +34,7 @@ CREATE TABLE Games (
     ReleaseDate DATE,
     DeveloperID INT NOT NULL,
     CategoryID INT NOT NULL,
+    DeletedAt DATETIME DEFAULT NULL,
     FOREIGN KEY (DeveloperID)
         REFERENCES Developers(DeveloperID),
     FOREIGN KEY (CategoryID)

@@ -1,0 +1,25 @@
+# Credentials
+.env
+.env.*
+!.env.example
+config/database.php
+
+# Temporary files
+*.log
+*.tmp
+*.bak
+__pycache__/
+
+# IDE configuration
+.vscode/
+.idea/
+
+# Security reports
+security-reports/
+
+# Third-party catalog assets
+images/covers/
+database/catalog.sql
+!images/covers/
+images/covers/*
+!images/covers/.gitkeep

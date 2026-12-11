@@ -187,19 +187,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Edit Game - GameReviewer</title>
-    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/style.css?v=136">
+    <link rel="icon" type="image/svg+xml" href="images/dinosaur.svg">
+    <script src="js/lasers.js" defer></script>
 </head>
 <body>
 
 <header>
-    <h1><span class="brand-game">GAME</span><span class="brand-reviewer">REVIEWER</span> - Administration</h1>
+    <a href="index.php" class="mascot-link" aria-label="GameReviewer home"><img src="images/dinosaur.svg" class="brand-dinosaur" alt=""></a>
+    <h1><a href="index.php" class="brand-link"><span class="brand-game">GAME</span><span class="brand-reviewer">REVIEWER</span></a></h1>
+    <p class="brand-slogan">Slogan coming soon...</p>
     <nav>
-        <a href="index.php">Home</a>
-        <a href="admin_games.php">Game Management</a>
+        <a href="index.php">Explore</a>
+        <a href="admin_games.php">Admin Panel</a>
     </nav>
 </header>
 
-<main>
+<main class="management-main">
+    <section class="auth-card">
 
     <h2>Edit Game</h2>
 
@@ -290,6 +295,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <button type="submit">Save Changes</button>
 
     </form>
+    </section>
 </main>
 
 </body>

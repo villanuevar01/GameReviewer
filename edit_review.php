@@ -1,6 +1,5 @@
 <?php
-session_start();
-
+require_once __DIR__ . '/config/session.php';
 require_once __DIR__ . '/config/database.php';
 require_once __DIR__ . '/components/star_rating.php';
 
@@ -38,6 +37,27 @@ if (!$review) {
     exit('Review not found.');
 }
 
+// Determine the original page
+$source = $_GET['source'] ?? 'reviews';
+
+if (!in_array($source, ['reviews', 'game_details', 'profile'], true)) {
+    $source = 'reviews';
+}
+
+$gameID = (int)$review['GameID'];
+
+$returnURL = match ($source) {
+    'game_details' => "game_details.php?id={$gameID}#game-reviews",
+    'profile' => "profile.php?id={$userID}#profile-reviews",
+    default => 'reviews.php'
+};
+
+$successURL = match ($source) {
+    'game_details' => "game_details.php?id={$gameID}&updated=1#game-reviews",
+    'profile' => "profile.php?id={$userID}&updated=1#profile-reviews",
+    default => 'reviews.php?updated=1'
+};
+
 $errors = [];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -74,7 +94,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         in_array($rating, $validRatings, true);
 
     if (!$validRating) {
-        $errors[] = 'Rating must be between 0.5 and 5 in increments of 0.5.';
+        $errors[] = 'Please select a valid star rating.';
     }
 
     if (strlen($reviewText) > 2000) {
@@ -96,7 +116,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $userID
         ]);
 
-        header('Location: reviews.php?updated=1');
+        header('Location: ' . $successURL);
         exit;
     }
 
@@ -115,20 +135,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Edit Review - GameReviewer</title>
 
-    <link rel="stylesheet" href="css/style.css">
-    <link rel="stylesheet" href="css/star_rating.css">
+    <link rel="stylesheet" href="css/style.css?v=136">
+    <link rel="stylesheet" href="css/star_rating.css?v=3">
 
-    <script src="js/star_rating.js" defer></script>
+    <script src="js/star_rating.js?v=2" defer></script>
+    <link rel="icon" type="image/svg+xml" href="images/dinosaur.svg">
+    <script src="js/lasers.js" defer></script>
 </head>
 <body>
 
 <header>
-    <h1><span class="brand-game">GAME</span><span class="brand-reviewer">REVIEWER</span></h1>
-    <p>Edit your game review.</p>
+    <a href="index.php" class="mascot-link" aria-label="GameReviewer home"><img src="images/dinosaur.svg" class="brand-dinosaur" alt=""></a>
+    <h1><a href="index.php" class="brand-link"><span class="brand-game">GAME</span><span class="brand-reviewer">REVIEWER</span></a></h1>
+
+    <p class="brand-slogan">Slogan coming soon...</p>
 
     <nav>
-        <a href="index.php">Home</a>
+        <a href="index.php">Explore</a>
         <a href="reviews.php">Reviews</a>
+        <a href="my_purchases.php">My Library</a>
+
+        <a href="profile.php?id=<?= $userID ?>">
+            My Profile
+        </a>
 
         <span>
             Welcome, <?= htmlspecialchars($_SESSION['username']) ?>
@@ -144,45 +173,47 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         </form>
     </nav>
+
 </header>
 
-<main>
+<main class="management-main">
+    <section class="auth-card">
 
     <h2>Edit Review</h2>
 
     <?php foreach ($errors as $error): ?>
 
-        <p><?= htmlspecialchars($error, ENT_QUOTES, 'UTF-8') ?></p>
+        <p class="error-message">
+            <?= htmlspecialchars($error, ENT_QUOTES, 'UTF-8') ?>
+        </p>
 
     <?php endforeach; ?>
 
-    <form method="POST">
+    <form method="POST"
+          action="edit_review.php?id=<?= $reviewID ?>&amp;source=<?= $source ?>">
 
         <input type="hidden"
                name="csrf_token"
                value="<?= htmlspecialchars($_SESSION['csrf_token'], ENT_QUOTES, 'UTF-8') ?>">
 
-        <div>
-            <p>Rating:</p>
+        <?php renderStarRating((float)$review['Rating'], true); ?>
 
-            <?php renderStarRating((float)$review['Rating'], true); ?>
-        </div>
-
-        <div>
-            <label for="review_text">Review:</label>
-
-            <textarea id="review_text"
-                      name="review_text"
-                      maxlength="2000"
-                      rows="5"><?= htmlspecialchars($review['ReviewText'] ?? '', ENT_QUOTES, 'UTF-8') ?></textarea>
-        </div>
+        <textarea id="review_text"
+                  name="review_text"
+                  aria-label="Your review"
+                  maxlength="2000"
+                  rows="5"><?= htmlspecialchars($review['ReviewText'] ?? '', ENT_QUOTES, 'UTF-8') ?></textarea>
 
         <button type="submit">Save Changes</button>
 
-        <a href="reviews.php">Cancel</a>
+        <a class="btn cancel-btn"
+           href="<?= htmlspecialchars($returnURL, ENT_QUOTES, 'UTF-8') ?>">
+            Cancel
+        </a>
 
     </form>
 
+    </section>
 </main>
 
 </body>
